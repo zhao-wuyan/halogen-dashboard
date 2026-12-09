@@ -159,7 +159,7 @@ PATCHES = {
         ("title: 'Generation speed and Throughput'", "title: '生成速度与吞吐'"),
         ("title: 'Prefill speed and Prefill throughput'", "title: '预填充速度与预填充吞吐'"),
         ("title: 'Busy Slots, Queued requests and Waiting for room'", "title: '忙碌槽位、排队请求与等待空闲位'"),
-        ("title: 'KV pool use'", "title: 'KV 池使用率'"),
+        ("title: 'KV pool use: live requests and prompt cache'", "title: 'KV 池使用率：实时请求与提示缓存'"),
         ("title: 'Prompt-cache hit rates and Draft acceptance'", "title: '提示缓存命中率与草稿接受率'"),
         ("title: 'Requests/min, Mean service time and Oldest request age'", "title: '请求/分钟、平均服务时长与最老请求时长'"),
         ("title: 'Prompt-cache activity'", "title: '提示缓存活动'"),

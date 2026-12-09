@@ -13,6 +13,12 @@ export interface LineDef {
   /** Faint line that shows the maximum in each Rollup. Only for Rollup data. */
   maxOf?: SeriesField;
   fill?: boolean;
+  /**
+   * The Collector estimates this line. Halogen credits a request's tokens when
+   * the request finishes; the Collector spreads them back over the run time, so
+   * the chart shows an estimate while the request runs.
+   */
+  estimated?: boolean;
 }
 
 export interface AxisDef {
@@ -64,7 +70,7 @@ export const CHARTS: ChartDef[] = [
     title: '生成速度与吞吐',
     lines: [
       { field: 'gen_speed', label: '生成速度', color: '--s1', scale: 'tps', fmt: tokS, fill: true },
-      { field: 'throughput', label: '吞吐', color: '--s2', scale: 'tps', fmt: tokS },
+      { field: 'throughput', label: '吞吐', color: '--s2', scale: 'tps', fmt: tokS, estimated: true },
     ],
     axes: [{ scale: 'tps', side: 'left', unit: 'token/秒', tick: numTick, minMax: 10 }],
   },
@@ -73,7 +79,7 @@ export const CHARTS: ChartDef[] = [
     title: '预填充速度与预填充吞吐',
     lines: [
       { field: 'prefill_speed', label: '预填充速度', color: '--s1', scale: 'tps', fmt: tokS, fill: true },
-      { field: 'prefill_throughput', label: '预填充吞吐', color: '--s2', scale: 'tps', fmt: tokS },
+      { field: 'prefill_throughput', label: '预填充吞吐', color: '--s2', scale: 'tps', fmt: tokS, estimated: true },
     ],
     axes: [{ scale: 'tps', side: 'left', unit: 'token/秒', tick: numTick, minMax: 10 }],
   },
@@ -114,10 +120,12 @@ export const CHARTS: ChartDef[] = [
   },
   {
     id: 'kv',
-    title: 'KV 池使用率',
+    title: 'KV 池使用率：实时请求与提示缓存',
     lines: [
-      { field: 'kv_use', label: 'KV 池使用率', color: '--s1', scale: 'pct', fmt: (v) => pct(v), fill: true, maxOf: 'kv_use_max' },
-      { field: 'kv_reserved_use', label: '已预留', color: '--s2', scale: 'pct', fmt: (v) => pct(v) },
+      { field: 'kv_use', label: 'KV 池使用率', color: '--s1', scale: 'pct', fmt: (v) => pct(v), maxOf: 'kv_use_max' },
+      { field: 'kv_reserved_use', label: '已预留', color: '--s3', scale: 'pct', fmt: (v) => pct(v) },
+      { field: 'kv_cache_use', label: '提示缓存', color: '--s5', scale: 'pct', fmt: (v) => pct(v), fill: true },
+      { field: 'kv_live_use', label: '实时请求', color: '--s2', scale: 'pct', fmt: (v) => pct(v), fill: true },
     ],
     axes: [{ scale: 'pct', side: 'left', unit: '%', tick: pctTick, minMax: 1 }],
   },

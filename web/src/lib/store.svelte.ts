@@ -4,6 +4,7 @@
 import { fetchEvents, fetchSeries } from './api';
 import { mergeIntervals, TimeBuffer, type Interval } from './buffer';
 import type {
+  Amend,
   CacheInfo,
   HEvent,
   Info,
@@ -247,6 +248,12 @@ class Dashboard {
       this.lastMessage = Date.now();
       const v = parse<Record<string, LastValid>>(e);
       if (v) this.lastValid = v;
+    });
+    es.addEventListener('amend', (e) => {
+      this.lastMessage = Date.now();
+      // The Collector amended a past Sample: redraw the chart with the estimate.
+      const v = parse<Amend>(e);
+      if (v && this.live.amend(v)) this.scheduleDraw();
     });
     es.addEventListener('info', (e) => {
       this.lastMessage = Date.now();
