@@ -10,10 +10,10 @@
   import { dash } from './lib/store.svelte';
 
   const PANELS = [
-    { id: 'cache', title: 'Prompt cache' },
-    { id: 'kv', title: 'KV pool' },
+    { id: 'cache', title: '提示缓存' },
+    { id: 'kv', title: 'KV 池' },
     { id: 'npu', title: 'NPU' },
-    { id: 'log', title: 'Event log' },
+    { id: 'log', title: '事件日志' },
   ] as const;
   // Block ids: chart ids and panel ids overlap (kv, cache), so each kind has a prefix.
   const chartDef = new Map(CHARTS.map((c) => [`chart-${c.id}`, c]));
@@ -30,7 +30,7 @@
   });
 </script>
 
-<a class="skip" href="#main">Skip to live values</a>
+<a class="skip" href="#main">跳到实时数据</a>
 <Header />
 
 <main id="main" tabindex="-1">
@@ -43,22 +43,22 @@
   <Tiles />
 
   {#if layout.arranging}
-    <div class="arrange" role="region" aria-label="Arrange the page">
-      <p>Drag a block by <span aria-hidden="true">⠿</span> or use the arrows, pick a width, or hide what you do not need. Saved in this browser.</p>
-      <button type="button" onclick={() => layout.reset()} disabled={!layout.changed}>Reset to default</button>
-      <button type="button" class="done" onclick={() => (layout.arranging = false)}>Done</button>
+    <div class="arrange" role="region" aria-label="页面布局">
+      <p>拖动区块的 <span aria-hidden="true">⠿</span> ，或用箭头调整、选宽度，或隐藏不需要的部分。设置保存在本浏览器。</p>
+      <button type="button" onclick={() => layout.reset()} disabled={!layout.changed}>恢复默认</button>
+      <button type="button" class="done" onclick={() => (layout.arranging = false)}>完成</button>
     </div>
   {/if}
 
-  <div class="key" aria-label="Chart key">
-    <span><i class="k-outage" aria-hidden="true"></i>Outage</span>
-    <span><i class="k-degraded" aria-hidden="true"></i>Degraded</span>
-    <span><i class="k-restart" aria-hidden="true"></i>Restart</span>
-    <span class="src">{dash.source === 'rollup' ? 'One-minute Rollups: lines show the mean, shaded bands reach the maximum' : 'Raw Samples, 30 s rate window'}</span>
+  <div class="key" aria-label="图表图例">
+    <span><i class="k-outage" aria-hidden="true"></i>中断</span>
+    <span><i class="k-degraded" aria-hidden="true"></i>降级</span>
+    <span><i class="k-restart" aria-hidden="true"></i>重启</span>
+    <span class="src">{dash.source === 'rollup' ? '按分钟汇总：折线为均值，阴影带为峰值' : '原始采样，30 秒速率窗口'}</span>
   </div>
 
-  <section class="blocks" aria-label="Charts and details">
-    <h2 class="sr-only">Charts, {dash.rangeDef.name.toLowerCase()}{dash.source === 'rollup' ? ', one-minute Rollups' : ''}</h2>
+  <section class="blocks" aria-label="图表与明细">
+    <h2 class="sr-only">Charts, {dash.rangeDef.name.toLowerCase()}{dash.source === 'rollup' ? '，按分钟汇总' : ''}</h2>
     {#each blocks as b, i (b.id)}
       <Block block={b} first={i === 0} last={i === blocks.length - 1}>
         {#if chartDef.has(b.id)}

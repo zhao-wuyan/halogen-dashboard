@@ -1,0 +1,282 @@
+--- /opt/halogen-dashboard/crates/collector/src/storage.rs
++++ /opt/halogen-dashboard/crates/collector/src/storage.rs (patched)
+@@ -284,4 +284,10 @@
+             "busy_for_max",
+             "kv_waiting_max",
++            "gen_speed_max",
++            "throughput_max",
++            "prefill_speed_max",
++            "prefill_throughput_max",
++            "requests_per_min_max",
++            "mean_service_time_max",
+         ] {
+             result[name] = json!([]);
+@@ -338,4 +344,10 @@
+                 ("busy_for_max", 15),
+                 ("kv_waiting_max", 16),
++                ("gen_speed_max", 6),
++                ("throughput_max", 7),
++                ("prefill_speed_max", 8),
++                ("prefill_throughput_max", 9),
++                ("requests_per_min_max", 10),
++                ("mean_service_time_max", 11),
+             ] {
+                 result[name].as_array_mut().unwrap().push(json!(
+
+--- /opt/halogen-dashboard/web/src/lib/types.ts
++++ /opt/halogen-dashboard/web/src/lib/types.ts (patched)
+@@ -159,4 +159,10 @@
+   'busy_for_max',
+   'kv_waiting_max',
++  'gen_speed_max',
++  'throughput_max',
++  'prefill_speed_max',
++  'prefill_throughput_max',
++  'requests_per_min_max',
++  'mean_service_time_max',
+ ] as const;
+ 
+
+--- /opt/halogen-dashboard/web/src/lib/buffer.ts
++++ /opt/halogen-dashboard/web/src/lib/buffer.ts (patched)
+@@ -101,4 +101,10 @@
+       busy_for_max: x.busy_for ?? null,
+       kv_waiting_max: x.kv_waiting ?? null,
++      gen_speed_max: x.gen_speed,
++      throughput_max: x.throughput,
++      prefill_speed_max: x.prefill_speed,
++      prefill_throughput_max: x.prefill_throughput,
++      requests_per_min_max: x.requests_per_min,
++      mean_service_time_max: x.mean_service_time,
+     };
+     for (const f of SERIES_FIELDS) this.cols[f].push(row[f]);
+
+--- /opt/halogen-dashboard/web/src/lib/store.svelte.ts
++++ /opt/halogen-dashboard/web/src/lib/store.svelte.ts (patched)
+@@ -75,4 +75,19 @@
+   return RANGES.some((r) => r.id === q) ? (q as RangeId) : 'live';
+ }
++
++/** Rollup column that holds the true maximum of a metric. */
++const PEAK_OF: Partial<Record<SeriesField, SeriesField>> = {
++  busy_slots: 'busy_slots_max',
++  queued: 'queued_max',
++  kv_use: 'kv_use_max',
++  busy_for: 'busy_for_max',
++  kv_waiting: 'kv_waiting_max',
++  gen_speed: 'gen_speed_max',
++  throughput: 'throughput_max',
++  prefill_speed: 'prefill_speed_max',
++  prefill_throughput: 'prefill_throughput_max',
++  requests_per_min: 'requests_per_min_max',
++  mean_service_time: 'mean_service_time_max',
++};
+ 
+ class Dashboard {
+@@ -134,4 +149,26 @@
+   }
+ 
++  /**
++   * Highest reading of `field` in the current range, with the time it was taken.
++   * A Rollup range reads its max column, so the peak is not a mean of means.
++   */
++  peak(field: SeriesField): { value: number; t: number } | null {
++    void this.version;
++    const b = this.isLive ? this.live : this.hist;
++    const col = b.cols[PEAK_OF[field] ?? field];
++    const t = b.t;
++    let best: number | null = null;
++    let at = 0;
++    for (let i = 0; i < col.length; i++) {
++      const v = col[i];
++      if (v === null || v === undefined) continue;
++      if (best === null || v > best) {
++        best = v;
++        at = t[i] ?? 0;
++      }
++    }
++    return best === null ? null : { value: best, t: at };
++  }
++
+   /** Events for the event log, newest first. */
+   get logEvents(): HEvent[] {
+@@ -207,4 +244,9 @@
+     es.addEventListener('snapshot', (e) => this.onSnapshot(parse<Snapshot>(e)));
+     es.addEventListener('sample', (e) => this.onSample(parse<Sample>(e)));
++    es.addEventListener('last_valid', (e) => {
++      this.lastMessage = Date.now();
++      const v = parse<Record<string, LastValid>>(e);
++      if (v) this.lastValid = v;
++    });
+     es.addEventListener('info', (e) => {
+       this.lastMessage = Date.now();
+@@ -243,4 +285,5 @@
+     this.cache = s.cache;
+     this.events = [...s.events].sort((a, b) => a.t - b.t);
++    if (s.last_valid) this.lastValid = s.last_valid;
+     if (s.latest) this.onSample(s.latest);
+   }
+
+--- /opt/halogen-dashboard/web/src/components/Spark.svelte
++++ /opt/halogen-dashboard/web/src/components/Spark.svelte (patched)
+@@ -1,4 +1,4 @@
+ <script lang="ts">
+-  // Tiny line of the last 5 minutes from the live buffer. Lines break at null values.
++  // Tiny line of the selected range. Lines break at null values.
+   import { dash } from '../lib/store.svelte';
+   import { cssVar, theme } from '../lib/theme.svelte';
+@@ -24,13 +24,23 @@
+     if (!ctx) return;
+     ctx.clearRect(0, 0, W, H);
+-    const b = dash.live;
++    // Live range: the 5 minute ring. Historical range: the loaded series.
++    const b = dash.isLive ? dash.live : dash.hist;
+     const t = b.t;
+     const col = b.cols[field];
+     const n = t.length;
+     if (n < 2) return;
+-    const t1 = t[n - 1] ?? 0;
+-    const t0 = t1 - 5 * 60_000;
++    const t1 = dash.isLive ? (t[n - 1] ?? 0) : dash.xTo || (t[n - 1] ?? 0);
++    const t0 = dash.isLive ? t1 - 5 * 60_000 : dash.xFrom;
++    if (!(t1 > t0)) return;
++    // Fixed scale when the panel knows the maximum, else the peak in view.
+     let hi = max ?? 0;
+-    if (max === null) for (const v of col) if (v !== null && v > hi) hi = v;
++    if (max === null) {
++      for (let i = 0; i < n; i++) {
++        const v = col[i];
++        const tt = t[i] ?? 0;
++        if (tt < t0 || tt > t1) continue;
++        if (v !== null && v > hi) hi = v;
++      }
++    }
+     if (hi <= 0) hi = 1;
+     const pad = 2 * dpr;
+@@ -49,4 +59,5 @@
+       const tt = t[i] ?? 0;
+       if (tt < t0) continue;
++      if (tt > t1) continue;
+       if (v === null || v === undefined) {
+         if (open) {
+@@ -84,4 +95,5 @@
+       const tt = t[i] ?? 0;
+       if (tt < t0) continue;
++      if (tt > t1) continue;
+       if (v === null || v === undefined) {
+         pen = false;
+@@ -98,4 +110,6 @@
+   $effect(() => {
+     void dash.liveVersion;
++    void dash.version;
++    void dash.range;
+     void theme.resolved;
+     void tone;
+
+--- /opt/halogen-dashboard/web/src/components/Tile.svelte
++++ /opt/halogen-dashboard/web/src/components/Tile.svelte (patched)
+@@ -39,5 +39,6 @@
+   {#if field}
+     <Spark {field} max={sparkMax} {tone} />
+-  {:else if note}
++  {/if}
++  {#if note}
+     <p class="note">{note}</p>
+   {/if}
+
+--- /opt/halogen-dashboard/web/src/components/Tiles.svelte
++++ /opt/halogen-dashboard/web/src/components/Tiles.svelte (patched)
+@@ -1,33 +1,64 @@
+ <script lang="ts">
+-  import { compact, pctValue, rate, secondsParts, DASH, int } from '../lib/format';
++  import { ago, absTime, clockTime, compact, pctValue, rate, secondsParts, DASH, int } from '../lib/format';
+   import { kvTone, slotTone } from '../lib/status';
+   import { dash } from '../lib/store.svelte';
++  import type { SeriesField } from '../lib/types';
+   import Tile from './Tile.svelte';
+ 
+   const s = $derived(dash.latest);
+   const slots = $derived(dash.info?.slots ?? null);
++  const live = $derived(dash.isLive);
+   const sTone = $derived(slotTone(s, slots));
+   const kTone = $derived(kvTone(s?.kv_use));
+   const busy = $derived(s?.busy_slots ?? null);
+-  const svc = $derived(secondsParts(s?.mean_service_time));
+-  const oldest = $derived(secondsParts(s?.busy_for));
+   const tot = $derived(dash.rangeTotals);
++
++  /** Tile value: the live reading, or the peak of the selected range. */
++  function v(field: SeriesField, x: number | null | undefined): number | null {
++    if (dash.isLive) return x ?? null;
++    return dash.peak(field)?.value ?? null;
++  }
++
++  /** Rate tiles keep the last non-zero reading while the engine is idle. */
++  function shown(field: SeriesField, x: number | null | undefined): number | null {
++    if (x !== null && x !== undefined && x > 0) return x;
++    if (!dash.isLive) return v(field, x);
++    return dash.lastValid[field]?.value ?? x ?? null;
++  }
++
++  /** Note under a tile: the age of a stale reading, or when the range peak was taken. */
++  function note(field: SeriesField, x: number | null | undefined): string {
++    if (dash.isLive) {
++      if (x !== null && x !== undefined && x > 0) return '';
++      const lv = dash.lastValid[field];
++      return lv ? `最后有效 · ${ago(lv.t, dash.now)}` : '';
++    }
++    const p = dash.peak(field);
++    if (!p) return '';
++    const wide = dash.xTo - dash.xFrom > 86_400_000;
++    return `峰值 · ${wide ? absTime(p.t) : clockTime(p.t)}`;
++  }
++
++  const busyVal = $derived(v('busy_slots', busy));
++  const oldest = $derived(secondsParts(v('busy_for', s?.busy_for)));
++  const svc = $derived(secondsParts(v('mean_service_time', s?.mean_service_time)));
+ </script>
+ 
+ <section class="tiles" aria-label="实时值">
+-  <Tile label="生成速度" value={rate(s?.gen_speed)} unit="tokens/s" field="gen_speed" />
+-  <Tile label="吞吐" value={rate(s?.throughput)} unit="tokens/s" field="throughput" />
+-  <Tile label="预填充速度" value={rate(s?.prefill_speed)} unit="tokens/s" field="prefill_speed" />
+-  <Tile label="预填充吞吐" value={rate(s?.prefill_throughput)} unit="tokens/s" field="prefill_throughput" />
++  <Tile label="生成速度" value={rate(shown('gen_speed', s?.gen_speed))} unit="tokens/s" field="gen_speed" note={note('gen_speed', s?.gen_speed)} />
++  <Tile label="吞吐" value={rate(shown('throughput', s?.throughput))} unit="tokens/s" field="throughput" note={note('throughput', s?.throughput)} />
++  <Tile label="预填充速度" value={rate(shown('prefill_speed', s?.prefill_speed))} unit="tokens/s" field="prefill_speed" note={note('prefill_speed', s?.prefill_speed)} />
++  <Tile label="预填充吞吐" value={rate(shown('prefill_throughput', s?.prefill_throughput))} unit="tokens/s" field="prefill_throughput" note={note('prefill_throughput', s?.prefill_throughput)} />
+   <Tile
+     label="忙碌槽位"
+-    value={busy === null ? DASH : String(busy)}
++    value={busyVal === null ? DASH : int(busyVal)}
+     unit={slots ? `/ ${slots}` : ''}
+     field="busy_slots"
+     sparkMax={slots}
+-    tone={sTone}
++    tone={live ? sTone : 'none'}
++    note={note('busy_slots', busy)}
+   >
+     {#snippet extra()}
+-      {#if slots}
++      {#if slots && live}
+         <span class="slots" aria-hidden="true">
+           {#each { length: slots } as _, i (i)}
+@@ -38,11 +69,11 @@
+     {/snippet}
+   </Tile>
+-  <Tile label="排队请求" value={s?.queued === null || s?.queued === undefined ? DASH : int(s.queued)} field="queued" tone={sTone} />
+-  <Tile label="最老请求时长" value={oldest[0]} unit={oldest[1]} field="busy_for" />
+-  <Tile label="KV 池使用率" value={pctValue(s?.kv_use)} unit="%" field="kv_use" sparkMax={1} tone={kTone} />
+-  <Tile label="提示缓存命中率" value={pctValue(s?.prompt_cache_hit_rate)} unit="%" field="prompt_cache_hit_rate" sparkMax={1} />
+-  <Tile label="草稿接受率" value={pctValue(s?.draft_acceptance)} unit="%" field="draft_acceptance" sparkMax={1} />
+-  <Tile label="请求/分钟" value={rate(s?.requests_per_min)} field="requests_per_min" />
+-  <Tile label="平均服务时长" value={svc[0]} unit={svc[1]} field="mean_service_time" />
++  <Tile label="排队请求" value={int(v('queued', s?.queued))} field="queued" tone={live ? sTone : 'none'} note={note('queued', s?.queued)} />
++  <Tile label="最老请求时长" value={oldest[0]} unit={oldest[1]} field="busy_for" note={note('busy_for', s?.busy_for)} />
++  <Tile label="KV 池使用率" value={pctValue(v('kv_use', s?.kv_use))} unit="%" field="kv_use" sparkMax={1} tone={live ? kTone : 'none'} note={note('kv_use', s?.kv_use)} />
++  <Tile label="提示缓存命中率" value={pctValue(v('prompt_cache_hit_rate', s?.prompt_cache_hit_rate))} unit="%" field="prompt_cache_hit_rate" sparkMax={1} note={note('prompt_cache_hit_rate', s?.prompt_cache_hit_rate)} />
++  <Tile label="草稿接受率" value={pctValue(v('draft_acceptance', s?.draft_acceptance))} unit="%" field="draft_acceptance" sparkMax={1} note={note('draft_acceptance', s?.draft_acceptance)} />
++  <Tile label="请求/分钟" value={rate(shown('requests_per_min', s?.requests_per_min))} field="requests_per_min" note={note('requests_per_min', s?.requests_per_min)} />
++  <Tile label="平均服务时长" value={svc[0]} unit={svc[1]} field="mean_service_time" note={note('mean_service_time', s?.mean_service_time)} />
+ 
+   <div class="totals">

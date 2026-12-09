@@ -3,7 +3,17 @@
 
 import { fetchEvents, fetchSeries } from './api';
 import { mergeIntervals, TimeBuffer, type Interval } from './buffer';
-import type { CacheInfo, HEvent, Info, Sample, Series, Snapshot, Totals } from './types';
+import type {
+  CacheInfo,
+  HEvent,
+  Info,
+  LastValid,
+  Sample,
+  Series,
+  SeriesField,
+  Snapshot,
+  Totals,
+} from './types';
 
 export type RangeId = 'live' | '15m' | '1h' | '6h' | '24h' | '7d' | '30d';
 
@@ -22,13 +32,13 @@ const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
 
 export const RANGES: RangeDef[] = [
-  { id: 'live', label: 'Live 5m', name: 'Live, last 5 minutes', ms: 5 * MIN, refresh: 30_000 },
-  { id: '15m', label: '15m', name: 'Last 15 minutes', ms: 15 * MIN, refresh: 5_000 },
-  { id: '1h', label: '1h', name: 'Last hour', ms: HOUR, refresh: 10_000 },
-  { id: '6h', label: '6h', name: 'Last 6 hours', ms: 6 * HOUR, refresh: 20_000 },
-  { id: '24h', label: '24h', name: 'Last 24 hours', ms: DAY, refresh: 30_000 },
-  { id: '7d', label: '7d', name: 'Last 7 days', ms: 7 * DAY, refresh: 60_000 },
-  { id: '30d', label: '30d', name: 'Last 30 days', ms: 30 * DAY, refresh: 120_000 },
+  { id: 'live', label: '实时 5m', name: '实时，最近 5 分钟', ms: 5 * MIN, refresh: 30_000 },
+  { id: '15m', label: '15m', name: '最近 15 分钟', ms: 15 * MIN, refresh: 5_000 },
+  { id: '1h', label: '1h', name: '最近 1 小时', ms: HOUR, refresh: 10_000 },
+  { id: '6h', label: '6h', name: '最近 6 小时', ms: 6 * HOUR, refresh: 20_000 },
+  { id: '24h', label: '24h', name: '最近 24 小时', ms: DAY, refresh: 30_000 },
+  { id: '7d', label: '7d', name: '最近 7 天', ms: 7 * DAY, refresh: 60_000 },
+  { id: '30d', label: '30d', name: '最近 30 天', ms: 30 * DAY, refresh: 120_000 },
 ];
 
 /** Window of the sparklines and of Live mode. */
@@ -65,6 +75,21 @@ function readRange(): RangeId {
   return RANGES.some((r) => r.id === q) ? (q as RangeId) : 'live';
 }
 
+/** Rollup column that holds the true maximum of a metric. */
+const PEAK_OF: Partial<Record<SeriesField, SeriesField>> = {
+  busy_slots: 'busy_slots_max',
+  queued: 'queued_max',
+  kv_use: 'kv_use_max',
+  busy_for: 'busy_for_max',
+  kv_waiting: 'kv_waiting_max',
+  gen_speed: 'gen_speed_max',
+  throughput: 'throughput_max',
+  prefill_speed: 'prefill_speed_max',
+  prefill_throughput: 'prefill_throughput_max',
+  requests_per_min: 'requests_per_min_max',
+  mean_service_time: 'mean_service_time_max',
+};
+
 class Dashboard {
   info = $state.raw<Info | null>(null);
   cache = $state.raw<CacheInfo | null>(null);
@@ -80,6 +105,8 @@ class Dashboard {
   /** Bumped when the live 5-minute buffer changes. */
   liveVersion = $state(0);
   source = $state<'raw' | 'rollup'>('raw');
+  /** Last non-zero reading per rate metric, plus the time it was taken. */
+  lastValid = $state.raw<Record<string, LastValid>>({});
   rangeTotals = $state.raw<Totals | null>(null);
   loading = $state(false);
   error = $state<string | null>(null);
@@ -119,6 +146,28 @@ class Dashboard {
 
   get isLive(): boolean {
     return this.range === 'live';
+  }
+
+  /**
+   * Highest reading of `field` in the current range, with the time it was taken.
+   * A Rollup range reads its max column, so the peak is not a mean of means.
+   */
+  peak(field: SeriesField): { value: number; t: number } | null {
+    void this.version;
+    const b = this.isLive ? this.live : this.hist;
+    const col = b.cols[PEAK_OF[field] ?? field];
+    const t = b.t;
+    let best: number | null = null;
+    let at = 0;
+    for (let i = 0; i < col.length; i++) {
+      const v = col[i];
+      if (v === null || v === undefined) continue;
+      if (best === null || v > best) {
+        best = v;
+        at = t[i] ?? 0;
+      }
+    }
+    return best === null ? null : { value: best, t: at };
   }
 
   /** Events for the event log, newest first. */
@@ -194,6 +243,11 @@ class Dashboard {
     };
     es.addEventListener('snapshot', (e) => this.onSnapshot(parse<Snapshot>(e)));
     es.addEventListener('sample', (e) => this.onSample(parse<Sample>(e)));
+    es.addEventListener('last_valid', (e) => {
+      this.lastMessage = Date.now();
+      const v = parse<Record<string, LastValid>>(e);
+      if (v) this.lastValid = v;
+    });
     es.addEventListener('info', (e) => {
       this.lastMessage = Date.now();
       const v = parse<Info>(e);
@@ -230,6 +284,7 @@ class Dashboard {
     this.info = s.info;
     this.cache = s.cache;
     this.events = [...s.events].sort((a, b) => a.t - b.t);
+    if (s.last_valid) this.lastValid = s.last_valid;
     if (s.latest) this.onSample(s.latest);
   }
 

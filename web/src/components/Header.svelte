@@ -19,7 +19,7 @@
   );
   const scrapeAge = $derived(info?.last_scrape_ok ? ago(Math.min(info.last_scrape_ok, dash.now), dash.now) : DASH);
   const connLabel = $derived(
-    dash.conn === 'live' ? 'Live' : dash.conn === 'reconnecting' ? 'Reconnecting' : 'Connecting',
+    dash.conn === 'live' ? '实时' : dash.conn === 'reconnecting' ? '重连中' : '连接中',
   );
   const host = $derived.by(() => {
     if (!info?.halogen_url) return DASH;
@@ -31,9 +31,9 @@
   });
 
   const themes: { id: ThemePref; label: string }[] = [
-    { id: 'system', label: 'System theme' },
-    { id: 'dark', label: 'Dark theme' },
-    { id: 'light', label: 'Light theme' },
+    { id: 'system', label: '跟随系统' },
+    { id: 'dark', label: '深色主题' },
+    { id: 'light', label: '浅色主题' },
   ];
 
   function pickRange(e: Event): void {
@@ -48,41 +48,41 @@
   <div class="id">
     <h1 class="brand" translate="no">Halogen</h1>
     <div class="status s-{status ?? 'none'}" role="status">
-      <span class="pill"><span class="dot" aria-hidden="true"></span>{status ? STATUS_LABEL[status] : 'No data'}</span>
+      <span class="pill"><span class="dot" aria-hidden="true"></span>{status ? STATUS_LABEL[status] : '暂无数据'}</span>
       <span class="reason">{reason}</span>
     </div>
   </div>
 
   <dl class="meta">
     <div class="m-model">
-      <dt>Model</dt>
+      <dt>模型</dt>
       <dd title={info?.model} translate="no">{info?.model ?? DASH}</dd>
     </div>
     <div>
-      <dt>Version</dt>
+      <dt>版本</dt>
       <dd>{version}</dd>
     </div>
     <div>
-      <dt>Uptime</dt>
+      <dt>运行时长</dt>
       <dd class="num">{uptime}</dd>
     </div>
     <div class="m-url">
-      <dt>Halogen URL</dt>
+      <dt>Halogen 地址</dt>
       <dd title={info?.halogen_url} translate="no">{host}</dd>
     </div>
     <div>
-      <dt>Last Scrape</dt>
+      <dt>上次抓取</dt>
       <dd class="num">{scrapeAge}</dd>
     </div>
   </dl>
 
   <div class="controls">
-    <span class="conn c-{dash.conn}" title={dash.conn === 'live' ? 'Connected to the Collector stream' : 'The Collector stream is not connected'}>
+    <span class="conn c-{dash.conn}" title={dash.conn === 'live' ? '已连接采集器数据流' : '采集器数据流未连接'}>
       <span class="cdot" aria-hidden="true"></span>{connLabel}
     </span>
 
     <fieldset class="seg ranges">
-      <legend class="sr-only">Time range</legend>
+      <legend class="sr-only">时间范围</legend>
       {#each RANGES as r (r.id)}
         <label class:on={dash.range === r.id}>
           <input type="radio" name="range" value={r.id} checked={dash.range === r.id} onchange={pickRange} aria-label={r.name} />
@@ -92,7 +92,7 @@
     </fieldset>
 
     <fieldset class="seg theme">
-      <legend class="sr-only">Theme</legend>
+      <legend class="sr-only">主题</legend>
       {#each themes as t (t.id)}
         <label class:on={theme.pref === t.id} title={t.label}>
           <input type="radio" name="theme" value={t.id} checked={theme.pref === t.id} onchange={pickTheme} aria-label={t.label} />
@@ -121,8 +121,8 @@
       class="arrange"
       class:on={layout.arranging}
       aria-pressed={layout.arranging}
-      title="Move, size and hide the blocks of the page"
-      onclick={() => (layout.arranging = !layout.arranging)}>Arrange</button
+      title="移动、调整大小并隐藏页面区块"
+      onclick={() => (layout.arranging = !layout.arranging)}>布局</button
     >
   </div>
 </header>

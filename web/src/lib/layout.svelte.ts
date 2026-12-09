@@ -5,10 +5,10 @@
 export type Width = 3 | 4 | 6 | 12;
 
 export const WIDTHS: { w: Width; label: string; name: string }[] = [
-  { w: 3, label: '1/4', name: 'Quarter width' },
-  { w: 4, label: '1/3', name: 'Third width' },
-  { w: 6, label: '1/2', name: 'Half width' },
-  { w: 12, label: 'Full', name: 'Full width' },
+  { w: 3, label: '1/4', name: '四分之一宽' },
+  { w: 4, label: '1/3', name: '三分之一宽' },
+  { w: 6, label: '1/2', name: '一半宽' },
+  { w: 12, label: '全', name: '全宽' },
 ];
 
 export interface BlockDef {

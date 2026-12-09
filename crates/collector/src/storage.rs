@@ -283,6 +283,12 @@ impl Store {
             "kv_use_max",
             "busy_for_max",
             "kv_waiting_max",
+            "gen_speed_max",
+            "throughput_max",
+            "prefill_speed_max",
+            "prefill_throughput_max",
+            "requests_per_min_max",
+            "mean_service_time_max",
         ] {
             result[name] = json!([]);
         }
@@ -337,6 +343,12 @@ impl Store {
                 ("kv_use_max", 4),
                 ("busy_for_max", 15),
                 ("kv_waiting_max", 16),
+                ("gen_speed_max", 6),
+                ("throughput_max", 7),
+                ("prefill_speed_max", 8),
+                ("prefill_throughput_max", 9),
+                ("requests_per_min_max", 10),
+                ("mean_service_time_max", 11),
             ] {
                 result[name].as_array_mut().unwrap().push(json!(
                     r.filter(|r| r.status != Status::Down)

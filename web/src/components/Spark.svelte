@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Tiny line of the last 5 minutes from the live buffer. Lines break at null values.
+  // Tiny line of the selected range. Lines break at null values.
   import { dash } from '../lib/store.svelte';
   import { cssVar, theme } from '../lib/theme.svelte';
   import { alpha } from '../lib/color';
@@ -23,15 +23,25 @@
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     ctx.clearRect(0, 0, W, H);
-    const b = dash.live;
+    // Live range: the 5 minute ring. Historical range: the loaded series.
+    const b = dash.isLive ? dash.live : dash.hist;
     const t = b.t;
     const col = b.cols[field];
     const n = t.length;
     if (n < 2) return;
-    const t1 = t[n - 1] ?? 0;
-    const t0 = t1 - 5 * 60_000;
+    const t1 = dash.isLive ? (t[n - 1] ?? 0) : dash.xTo || (t[n - 1] ?? 0);
+    const t0 = dash.isLive ? t1 - 5 * 60_000 : dash.xFrom;
+    if (!(t1 > t0)) return;
+    // Fixed scale when the panel knows the maximum, else the peak in view.
     let hi = max ?? 0;
-    if (max === null) for (const v of col) if (v !== null && v > hi) hi = v;
+    if (max === null) {
+      for (let i = 0; i < n; i++) {
+        const v = col[i] ?? null;
+        const tt = t[i] ?? 0;
+        if (tt < t0 || tt > t1) continue;
+        if (v !== null && v > hi) hi = v;
+      }
+    }
     if (hi <= 0) hi = 1;
     const pad = 2 * dpr;
     const x = (tt: number) => ((tt - t0) / (t1 - t0)) * W;
@@ -48,6 +58,7 @@
       const v = col[i];
       const tt = t[i] ?? 0;
       if (tt < t0) continue;
+      if (tt > t1) continue;
       if (v === null || v === undefined) {
         if (open) {
           ctx.lineTo(lastX, H);
@@ -83,6 +94,7 @@
       const v = col[i];
       const tt = t[i] ?? 0;
       if (tt < t0) continue;
+      if (tt > t1) continue;
       if (v === null || v === undefined) {
         pen = false;
         continue;
@@ -97,6 +109,8 @@
 
   $effect(() => {
     void dash.liveVersion;
+    void dash.version;
+    void dash.range;
     void theme.resolved;
     void tone;
     void w;

@@ -37,12 +37,12 @@
   >
     {#if layout.arranging}
       <div class="abar">
-        <span class="grip" draggable="true" ondragstart={onDragStart} role="img" aria-label="Drag to move" title="Drag to move">⠿</span>
+        <span class="grip" draggable="true" ondragstart={onDragStart} role="img" aria-label="拖动以移动" title="拖动以移动">⠿</span>
         <span class="aname">{block.title}</span>
         <span class="actions">
-          <button type="button" disabled={first} onclick={() => layout.step(block.id, -1)} aria-label="Move {block.title} earlier" title="Move earlier">←</button>
-          <button type="button" disabled={last} onclick={() => layout.step(block.id, 1)} aria-label="Move {block.title} later" title="Move later">→</button>
-          <span class="sizes" role="group" aria-label="Width of {block.title}">
+          <button type="button" disabled={first} onclick={() => layout.step(block.id, -1)} aria-label="将 {block.title} 上移" title="上移">←</button>
+          <button type="button" disabled={last} onclick={() => layout.step(block.id, 1)} aria-label="将 {block.title} 下移" title="下移">→</button>
+          <span class="sizes" role="group" aria-label="{block.title} 的宽度">
             {#each WIDTHS as x (x.w)}
               <button type="button" class:on={block.width === x.w} aria-pressed={block.width === x.w} title={x.name} aria-label={x.name} onclick={() => layout.setWidth(block.id, x.w)}>{x.label}</button>
             {/each}

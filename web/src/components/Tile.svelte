@@ -29,7 +29,7 @@
   <div class="label">
     <span>{label}</span>
     {#if tone !== 'none'}
-      <span class="tone">Saturated</span>
+      <span class="tone">已饱和</span>
     {/if}
   </div>
   <div class="row">
@@ -38,7 +38,8 @@
   </div>
   {#if field}
     <Spark {field} max={sparkMax} {tone} />
-  {:else if note}
+  {/if}
+  {#if note}
     <p class="note">{note}</p>
   {/if}
 </div>

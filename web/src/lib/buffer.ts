@@ -100,6 +100,12 @@ export class TimeBuffer {
       kv_use_max: x.kv_use,
       busy_for_max: x.busy_for ?? null,
       kv_waiting_max: x.kv_waiting ?? null,
+      gen_speed_max: x.gen_speed,
+      throughput_max: x.throughput,
+      prefill_speed_max: x.prefill_speed,
+      prefill_throughput_max: x.prefill_throughput,
+      requests_per_min_max: x.requests_per_min,
+      mean_service_time_max: x.mean_service_time,
     };
     for (const f of SERIES_FIELDS) this.cols[f].push(row[f]);
     return true;

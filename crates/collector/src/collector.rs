@@ -2,7 +2,7 @@ use crate::{
     metrics::parse,
     rates::CounterTracker,
     storage::Store,
-    types::{Event, Info, Snapshot, Status, now_ms},
+    types::{Event, Info, LastValid, Snapshot, Status, now_ms},
 };
 use anyhow::Result;
 use axum::{
@@ -157,6 +157,33 @@ impl App {
         i.store.insert(&frame, true)?;
         i.store.flush()?;
         i.snapshot.latest = Some(frame.sample.clone());
+        // The engine reports 0 for every rate while it is idle. Keep the last
+        // non-zero reading of each rate, so the dashboard can show "last valid"
+        // plus its age instead of a bare 0 between requests.
+        {
+            let t = frame.sample.t;
+            let rates = [
+                ("gen_speed", frame.sample.gen_speed),
+                ("throughput", frame.sample.throughput),
+                ("prefill_speed", frame.sample.prefill_speed),
+                ("prefill_throughput", frame.sample.prefill_throughput),
+                ("requests_per_min", frame.sample.requests_per_min),
+                ("mean_service_time", frame.sample.mean_service_time),
+            ];
+            let mut updated = false;
+            for (k, v) in rates {
+                let Some(v) = v else { continue };
+                if !(v > 0.0) { continue; }
+                i.snapshot
+                    .last_valid
+                    .insert(k.to_string(), LastValid { value: v, t });
+                updated = true;
+            }
+            if updated {
+                let lv = i.snapshot.last_valid.clone();
+                self.send("last_valid", &lv);
+            }
+        }
         // Checkpoint the offsets as well as Samples, so Collector restarts preserve adjusted counters.
         let checkpoint = json!({"tracker":i.tracker,"snapshot":i.snapshot,"uptime_since":i.uptime_since,"last_scrape_ok":i.last_scrape_ok,"outage":i.outage});
         i.store.conn.execute(
@@ -386,7 +413,7 @@ async fn series(State(app): State<App>, Query(q): Query<Range>) -> ApiResult {
 }
 async fn events(State(app): State<App>, Query(q): Query<Range>) -> ApiResult {
     if q.to < q.from {
-        return Err(api_error("from must not be after to"));
+        return Err(api_error("from 不得晚于 to"));
     }
     let events = app
         .inner
@@ -516,16 +543,16 @@ mod degraded_tests {
 
     #[test]
     fn engine_and_npu_faults_give_reasons() {
-        let h = json!({"status":"engine_unresponsive","engine":{"responds":false,"detail":"PING timeout"}});
+        let h = json!({"status":"engine_unresponsive","engine":{"responds":false,"detail":"PING 超时"}});
         assert_eq!(
             degraded_reason(&h).unwrap(),
-            "engine engine_unresponsive: PING timeout"
+            "engine engine_unresponsive: PING 超时"
         );
         let h = json!({"status":"ok","engine":{"responds":true},
-            "npu":{"status":"engine_stalled","error":"one job has held the NPU for 95 s"}});
+            "npu":{"status":"engine_stalled","error":"有任务已占用 NPU 达 95 秒"}});
         assert_eq!(
             degraded_reason(&h).unwrap(),
-            "NPU engine_stalled: one job has held the NPU for 95 s"
+            "NPU engine_stalled: 有任务已占用 NPU 达 95 秒"
         );
     }
 }

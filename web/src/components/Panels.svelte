@@ -38,13 +38,13 @@
   function evText(e: HEvent): string {
     switch (e.kind) {
       case 'restart':
-        return 'Restart';
+        return '重启';
       case 'outage_start':
-        return 'Outage started';
+        return '中断开始';
       case 'outage_end':
-        return 'Outage ended';
+        return '中断结束';
       case 'status_change':
-        return `Status ${e.from ? STATUS_LABEL[e.from] : DASH} to ${e.to ? STATUS_LABEL[e.to] : DASH}`;
+        return `状态 ${e.from ? STATUS_LABEL[e.from] : DASH} → ${e.to ? STATUS_LABEL[e.to] : DASH}`;
     }
   }
   function evTone(e: HEvent): string {
@@ -58,72 +58,72 @@
 {#if id === 'cache'}
   <article class="card panel">
     <header>
-      <h2>Prompt cache</h2>
-      {#if c}<span class="aside num" title={absTime(c.t)}>Scraped {ago(Math.min(c.t, dash.now), dash.now)}</span>{/if}
+      <h2>提示缓存</h2>
+      {#if c}<span class="aside num" title={absTime(c.t)}>抓取于 {ago(Math.min(c.t, dash.now), dash.now)}</span>{/if}
     </header>
     {#if c}
       <div class="gauge">
-        <div class="glabel"><span>Entries</span><span class="num">{int(c.entries)} / {int(c.max_entries)}</span></div>
-        <Meter value={c.max_entries ? c.entries / c.max_entries : null} label="Prompt cache entries" />
+        <div class="glabel"><span>条目数</span><span class="num">{int(c.entries)} / {int(c.max_entries)}</span></div>
+        <Meter value={c.max_entries ? c.entries / c.max_entries : null} label="提示缓存条目数" />
       </div>
       <div class="gauge">
         <div class="glabel">
-          <span>Size</span>
+          <span>大小</span>
           <span class="num">{bytes(c.bytes)} / {capBytes ? bytes(capBytes) : DASH}</span>
         </div>
-        <Meter value={capBytes ? c.bytes / capBytes : null} label="Prompt cache size as a share of the cap" />
+        <Meter value={capBytes ? c.bytes / capBytes : null} label="提示缓存大小占上限比例" />
       </div>
       <dl class="kv">
-        <dt>Hits</dt><dd class="num">{int(c.hits)}</dd>
-        <dt>Misses</dt><dd class="num">{int(c.misses)}</dd>
-        <dt>Hit rate since start</dt><dd class="num">{pct(c.hit_rate)}</dd>
-        <dt>Token hit rate since start</dt><dd class="num">{pct(c.token_hit_rate)}</dd>
-        <dt>Evicted</dt><dd class="num">{int(c.evicted)}</dd>
-        <dt>Refused</dt><dd class="num">{int(c.refused)}</dd>
-        <dt>Prompt tokens saved</dt><dd class="num" title={int(c.prompt_tokens_saved)}>{compact(c.prompt_tokens_saved)}</dd>
-        <dt>Last-message rewrites</dt><dd class="num">{newTotal(lifetime?.cache_rewrites)}</dd>
-        <dt>Disk tier</dt>
+        <dt>命中</dt><dd class="num">{int(c.hits)}</dd>
+        <dt>未命中</dt><dd class="num">{int(c.misses)}</dd>
+        <dt>启动以来命中率</dt><dd class="num">{pct(c.hit_rate)}</dd>
+        <dt>启动以来 Token 命中率</dt><dd class="num">{pct(c.token_hit_rate)}</dd>
+        <dt>已淘汰</dt><dd class="num">{int(c.evicted)}</dd>
+        <dt>已拒绝</dt><dd class="num">{int(c.refused)}</dd>
+        <dt>节省的提示 Token</dt><dd class="num" title={int(c.prompt_tokens_saved)}>{compact(c.prompt_tokens_saved)}</dd>
+        <dt>末条消息重写</dt><dd class="num">{newTotal(lifetime?.cache_rewrites)}</dd>
+        <dt>磁盘层</dt>
         <dd class="num">
           {#if diskOn}{bytes(latest?.cache_disk_bytes)} of {bytes(latest?.cache_disk_budget)}{:else}Off{/if}
         </dd>
-        <dt>Disk hits</dt><dd class="num">{newTotal(lifetime?.cache_disk_hits)}</dd>
-        <dt>Disk cut-backs</dt><dd class="num">{newTotal(lifetime?.cache_disk_cut_backs)}</dd>
-        <dt>Stats age</dt>
+        <dt>磁盘命中</dt><dd class="num">{newTotal(lifetime?.cache_disk_hits)}</dd>
+        <dt>磁盘回退</dt><dd class="num">{newTotal(lifetime?.cache_disk_cut_backs)}</dd>
+        <dt>统计数据时延</dt>
         <dd
           class="num"
           class:stale
-          title={stale ? 'The engine has not reported prompt-cache numbers recently. Values can be out of date.' : undefined}
+          title={stale ? '引擎最近未上报提示缓存数据，数值可能已过期。' : undefined}
         >
-          {span(statsAge === null ? null : statsAge * 1000)}{#if stale}<span class="sr-only">, values can be out of date</span>{/if}
+          {span(statsAge === null ? null : statsAge * 1000)}{#if stale}<span class="sr-only">，数值可能已过期</span>{/if}
         </dd>
       </dl>
     {:else}
-      <p class="none">No /cache Scrape yet.</p>
+      <p class="none">尚无 /cache 抓取数据。</p>
     {/if}
   </article>
 
 {:else if id === 'kv'}
   <article class="card panel">
     <header>
-      <h2>KV pool</h2>
+      <h2>KV 池</h2>
       {#if info}<span class="aside num">{int(info.slots)} Slots of {compact(info.slot_ctx)} positions</span>{/if}
     </header>
     {#if pool}
       <div class="gauge">
-        <div class="glabel"><span>Used</span><span class="num">{pct(poolUse, 2)}</span></div>
-        <Meter value={poolUse} label="KV pool use" tone={kvTone(poolUse)} />
+        <div class="glabel"><span>已用</span><span class="num">{pct(poolUse, 2)}</span></div>
+        <Meter value={poolUse} label="KV 池使用率" tone={kvTone(poolUse)} />
       </div>
       <dl class="kv">
-        <dt>Positions</dt><dd class="num">{int(pool.positions)}</dd>
-        <dt>Used</dt><dd class="num">{int(pool.used)}</dd>
-        <dt>Reserved</dt><dd class="num">{int(reserved)}</dd>
-        <dt>Busy regions</dt><dd class="num">{int(pool.busy_regions)}</dd>
-        <dt>Held regions</dt><dd class="num">{int(pool.held_regions)}</dd>
-        <dt>Waiting for room</dt><dd class="num" class:alert={waiting !== null && waiting > 0}>{int(waiting)}</dd>
-        <dt>Relocated</dt><dd class="num">{int(pool.relocated)}</dd>
+        <dt>位置数</dt><dd class="num">{int(pool.positions)}</dd>
+        <dt>已用</dt><dd class="num">{int(pool.used)}</dd>
+        <dt>已预留</dt><dd class="num">{int(reserved)}</dd>
+        <dt>忙碌区</dt><dd class="num">{int(pool.busy_regions)}</dd>
+        <dt>占用区</dt><dd class="num">{int(pool.held_regions)}</dd>
+        <dt>等待空闲位</dt><dd class="num" class:alert={waiting !== null && waiting > 0}>{int(waiting)}</dd>
+        <dt>已迁移</dt><dd class="num">{int(pool.relocated)}</dd>
       </dl>
     {:else}
-      <p class="none">No /cache Scrape yet.</p>
+      <p class="none">尚无 /cache 抓取数据。</p>
     {/if}
   </article>
 
@@ -143,29 +143,29 @@
           <li class:on>
             <span class="mdot" aria-hidden="true"></span>
             <span class="mname" translate="no">{m}</span>
-            <span class="mstate">{on ? 'Loaded' : 'Not loaded'}</span>
+            <span class="mstate">{on ? '已加载' : '未加载'}</span>
           </li>
         {/each}
       </ul>
       <dl class="kv">
-        <dt>Queued</dt><dd class="num">{int(npu.queued)}</dd>
-        <dt>Passes</dt><dd class="num">{int(npu.passes)}</dd>
-        <dt>Contexts</dt><dd class="num">{int(npu.contexts)}</dd>
+        <dt>排队数</dt><dd class="num">{int(npu.queued)}</dd>
+        <dt>轮次</dt><dd class="num">{int(npu.passes)}</dd>
+        <dt>上下文数</dt><dd class="num">{int(npu.contexts)}</dd>
       </dl>
     {:else}
-      <p class="none">{info ? 'Halogen reports no NPU.' : 'No /health Scrape yet.'}</p>
+      <p class="none">{info ? 'Halogen 未报告 NPU。' : '尚无 /health 抓取数据。'}</p>
     {/if}
   </article>
 
 {:else if id === 'log'}
   <article class="card panel log">
     <header>
-      <h2>Event log</h2>
-      <span class="aside">{dash.isLive ? 'Newest 100' : dash.rangeDef.name}</span>
+      <h2>事件日志</h2>
+      <span class="aside">{dash.isLive ? '最新 100 条' : dash.rangeDef.name}</span>
     </header>
     {#if events.length}
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-      <ol class="events" tabindex="0" aria-label="Events, newest first">
+      <ol class="events" tabindex="0" aria-label="事件，最新在前">
         {#each events as e (e.t + e.kind + (e.to ?? ''))}
           <li class="ev e-{evTone(e)}">
             <span class="emark" aria-hidden="true"></span>
@@ -181,7 +181,7 @@
         {/each}
       </ol>
     {:else}
-      <p class="none">No Restarts, Outages or Status changes {dash.isLive ? 'yet' : 'in this range'}.</p>
+      <p class="none">无重启、中断或状态变更 {dash.isLive ? 'yet' : '在此区间'}.</p>
     {/if}
   </article>
 {/if}

@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
 #[serde(rename_all = "lowercase")]
@@ -121,12 +122,25 @@ pub struct Info {
     pub last_scrape_ok: Option<i64>,
 }
 
+/// The last value of a rate metric that was actually valid, and when it was seen.
+/// The engine reports 0 for every rate while it is idle, so the dashboard
+/// keeps this to stay useful between requests.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+pub struct LastValid {
+    pub value: f64,
+    pub t: i64,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Snapshot {
     pub info: Option<Info>,
     pub cache: Option<Value>,
     pub latest: Option<Sample>,
     pub events: Vec<Event>,
+    /// Last valid value per rate metric. `#[serde(default)]` keeps old
+    /// checkpoints readable.
+    #[serde(default)]
+    pub last_valid: BTreeMap<String, LastValid>,
 }
 
 pub fn now_ms() -> i64 {

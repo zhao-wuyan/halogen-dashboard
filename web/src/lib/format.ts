@@ -59,18 +59,18 @@ export function pct(v: number | null | undefined, digits = 1): string {
 export function seconds(v: number | null | undefined): string {
   if (!ok(v)) return DASH;
   if (v < 1) return `${nf0.format(v * 1000)} ms`;
-  if (v < 60) return `${(v < 10 ? nf2 : nf1).format(v)} s`;
+  if (v < 60) return `${(v < 10 ? nf2 : nf1).format(v)} 秒`;
   const m = Math.floor(v / 60);
   const s = Math.round(v - m * 60);
-  return `${m} min ${s} s`;
+  return `${m} 分 ${s} 秒`;
 }
 
 /** Split value and unit for tiles. */
 export function secondsParts(v: number | null | undefined): [string, string] {
-  if (!ok(v)) return [DASH, 's'];
+  if (!ok(v)) return [DASH, '秒'];
   if (v < 1) return [nf0.format(v * 1000), 'ms'];
-  if (v < 100) return [(v < 10 ? nf2 : nf1).format(v), 's'];
-  return [nf0.format(v), 's'];
+  if (v < 100) return [(v < 10 ? nf2 : nf1).format(v), '秒'];
+  return [nf0.format(v), '秒'];
 }
 
 /** Bytes with binary units (KiB, MiB, GiB). */
@@ -90,26 +90,26 @@ export function bytes(v: number | null | undefined): string {
 export function span(ms: number | null | undefined): string {
   if (!ok(ms)) return DASH;
   const s = Math.max(0, Math.floor(ms / 1000));
-  if (s < 60) return `${s} s`;
+  if (s < 60) return `${s} 秒`;
   const m = Math.floor(s / 60);
-  if (m < 60) return `${m} min ${s % 60} s`;
+  if (m < 60) return `${m} 分 ${s % 60} 秒`;
   const h = Math.floor(m / 60);
-  if (h < 24) return `${h} h ${m % 60} min`;
+  if (h < 24) return `${h} 小时 ${m % 60} 分`;
   const d = Math.floor(h / 24);
-  return `${d} d ${h % 24} h`;
+  return `${d} 天 ${h % 24} 小时`;
 }
 
 /** Relative time "12 s ago" from ms timestamps. */
 export function ago(t: number, now: number): string {
   const d = now - t;
-  if (d < 1500) return 'now';
+  if (d < 1500) return '刚刚';
   const s = Math.round(d / 1000);
-  if (s < 60) return `${s} s ago`;
+  if (s < 60) return `${s} 秒前`;
   const m = Math.round(s / 60);
-  if (m < 60) return `${m} min ago`;
+  if (m < 60) return `${m} 分钟前`;
   const h = Math.round(m / 60);
-  if (h < 48) return `${h} h ago`;
-  return `${Math.round(h / 24)} d ago`;
+  if (h < 48) return `${h} 小时前`;
+  return `${Math.round(h / 24)} 天前`;
 }
 
 const dtf = new Intl.DateTimeFormat(undefined, {

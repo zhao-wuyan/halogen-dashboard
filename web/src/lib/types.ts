@@ -114,11 +114,19 @@ export interface HEvent {
   detail?: string;
 }
 
+/** Last non-zero reading of a rate metric, with the time it was taken. */
+export interface LastValid {
+  value: number;
+  t: number;
+}
+
 export interface Snapshot {
   info: Info | null;
   cache: CacheInfo | null;
   latest: Sample | null;
   events: HEvent[];
+  /** Last valid value per rate metric. Older collectors omit it. */
+  last_valid?: Record<string, LastValid>;
 }
 
 /** Numeric columns of a Series, in the order the page uses them. */
@@ -150,6 +158,12 @@ export const SERIES_FIELDS = [
   'kv_use_max',
   'busy_for_max',
   'kv_waiting_max',
+  'gen_speed_max',
+  'throughput_max',
+  'prefill_speed_max',
+  'prefill_throughput_max',
+  'requests_per_min_max',
+  'mean_service_time_max',
 ] as const;
 
 export type SeriesField = (typeof SERIES_FIELDS)[number];
