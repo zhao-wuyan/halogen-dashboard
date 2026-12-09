@@ -1,4 +1,4 @@
-import type { HEvent, Series, Snapshot } from './types';
+import type { HEvent, Host, Series, Snapshot } from './types';
 
 async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
   const res = await fetch(url, { signal, headers: { accept: 'application/json' } });
@@ -19,4 +19,9 @@ export function fetchSeries(from: number, to: number, step?: number, signal?: Ab
 export function fetchEvents(from: number, to: number, signal?: AbortSignal): Promise<HEvent[]> {
   const q = new URLSearchParams({ from: String(Math.round(from)), to: String(Math.round(to)) });
   return getJson<HEvent[]>(`/api/events?${q}`, signal);
+}
+
+/** Snapshot of the machine's own hardware: config plus the last 5 minutes of samples. */
+export function fetchHost(signal?: AbortSignal): Promise<Host> {
+  return getJson<Host>('/api/host', signal);
 }

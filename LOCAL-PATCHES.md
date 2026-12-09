@@ -63,3 +63,45 @@ exist inside the container → `/metrics` unreachable, panel stuck on `中断` (
 engine was healthy. Fix: the service now sets
 `NO_PROXY: "halogen,engine,api,127.0.0.1,localhost"` (and `no_proxy`). Backup of the previous compose
 file: `/opt/halogen/docker-compose.yml.bak-pre-no-proxy-20261209`.
+
+## 2026-12-09: host hardware panel (`/api/host`)
+
+Adds a hardware section at the bottom of the page: static machine configuration plus live CPU,
+RAM, GPU, shared VRAM (GTT) and NPU readings with 5 minute sparklines. It is collected by the
+dashboard itself, not by Halogen, so it keeps working while the engine is down.
+
+- `crates/collector/src/host.rs`: `HostConfig` / `HostNow` / `HostPoint` / `Host` and a
+  `HostSampler` refreshed every 2 s, keeping the last 150 points (`SERIES_LEN`) in memory only.
+  CPU and memory totals come from `sysinfo`; everything else is read from `/sys` and `/proc`,
+  which the container already sees read-only without extra mounts.
+- `/api/host` returns the whole `Host`; the `host` event on `/api/stream` pushes the same value
+  every 2 s, and the frontend also calls `fetchHost()` once on start so the first render is filled.
+- RAM is reported twice: `mem_used_phys = MemTotal - MemFree` is the headline (the qwen4 weights
+  and the n-gram table live in the page cache of this UMA box, so `MemTotal - MemAvailable`
+  hides them), while `mem_app = MemTotal - MemAvailable` and `mem_cache = used_phys - app`
+  show what `free` calls used and what the cache holds. On 2026-12-09: 71 GiB / 124.9 GiB phys,
+  29.6 GiB app, 41.5 GiB cache.
+- GPU: `gpu_busy_percent`, `power1_average` (PPT, 11-15 W idle → 73 W while generating),
+  amdgpu edge temperature and the `*` line of `pp_dpm_sclk`. Shared memory is the GTT
+  (`mem_info_gtt_used/_total`, 124 GiB), the 512 MiB carveout is only the fixed window.
+- NPU: `amdxdna` exposes no utilisation counter, only `runtime_status` and the cumulative
+  `runtime_active_time` / `runtime_suspended_time`; the panel shows the powered-on share of
+  the last interval and says so in the caption.
+- Container limits: `/sys` and `/proc` of the host are readable, but the engine's own
+  `/proc/<pid>` is not (`Permission denied` without `--userns=host`), so the panel never reports
+  the engine's RSS/smaps.
+- `sysinfo 0.40` API notes: `System::new_with_specifics()` returns `Result`, `load_average()` returns
+  `Result<LoadAvg>`, `physical_core_count()` is an associated function, and the builder is
+  `CpuRefreshKind::with_usage()` (not `with_cpu_usage`). There is no `hwmon` crate on crates.io,
+  so temperatures and power come from a small hand-rolled `/sys/class/hwmon` scan by chip `name`.
+- Frontend: `web/src/components/Hardware.svelte` (specs table + 5 tiles) and
+  `web/src/components/HostSpark.svelte` (26 px SVG line, 0..1 normalised), mounted in
+  `web/src/App.svelte` after the arrangeable blocks (so it is outside the layout editor).
+  Their strings are written in Chinese directly: they are new local files, not upstream ones,
+  so `i18n-zh-patch.py` has no entries for them (`--check` stays 命中=0 未命中=0).
+- Verified: `cargo check --bins --all-targets` clean, `npm run check` 0 errors/0 warnings,
+  `npm run build` ok, image rebuilt and container restarted with
+  `podman-compose -f /opt/halogen/docker-compose.yml --env-file /opt/halogen/.env up -d --no-deps dashboard`
+  (image backup tag `localhost/halogen-dashboard:backup-20261209-before-hw`). `/api/host` returns
+  `kernel: 7.3.8-200.fc44.x86_64`, `gpu_model: AMD Radeon (1002:1586)`,
+  `npu_fw: 1.1.2.65`, GTT 21.6 GiB / 124 GiB; headless screenshot OCR shows the section rendering.

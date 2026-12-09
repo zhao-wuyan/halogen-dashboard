@@ -195,3 +195,73 @@ export interface Series extends SeriesColumns {
   status: (Status | null)[];
   totals_in_range: Totals;
 }
+
+// Machine hardware read by the Collector itself from /proc and /sys, not by Halogen.
+// GET /api/host, and the `host` event on /api/stream.
+export interface HostConfig {
+  cpu_model: string;
+  cpu_cores: number;
+  cpu_threads: number;
+  cpu_max_mhz: number;
+  mem_total: number;
+  swap_total: number;
+  board: string;
+  bios: string;
+  vendor: string;
+  kernel: string;
+  gpu_model: string;
+  gpu_driver: string;
+  vram_total: number;
+  gtt_total: number;
+  npu_model: string;
+  npu_fw: string;
+  npu_driver: string;
+  npu_pci: string;
+  disk: string;
+}
+
+export interface HostNow {
+  t: number;
+  cpu_pct: number | null;
+  cpu_mhz: number | null;
+  cpu_temp_c: number | null;
+  load1: number;
+  load5: number;
+  load15: number;
+  /** MemTotal - MemFree: model files in the page cache count here. */
+  mem_used_phys: number;
+  /** MemTotal - MemAvailable: reclaimable page cache excluded, like `free`. */
+  mem_app: number;
+  /** mem_used_phys - mem_app: page cache, i.e. weights and the n-gram table. */
+  mem_cache: number;
+  mem_total: number;
+  mem_available: number;
+  swap_used: number;
+  swap_total: number;
+  gpu_pct: number | null;
+  gpu_power_w: number | null;
+  gpu_temp_c: number | null;
+  gpu_mhz: number | null;
+  vram_used: number | null;
+  vram_total: number | null;
+  gtt_used: number | null;
+  gtt_total: number | null;
+  npu_status: string | null;
+  npu_active_pct: number | null;
+}
+
+/** One sparkline point; ratios are 0..1. */
+export interface HostPoint {
+  t: number;
+  cpu: number | null;
+  mem: number | null;
+  gpu: number | null;
+  gtt: number | null;
+  npu: number | null;
+}
+
+export interface Host {
+  config: HostConfig;
+  now: HostNow;
+  series: HostPoint[];
+}

@@ -1,4 +1,5 @@
 use crate::{
+    host::{Host, HostSampler},
     metrics::parse,
     rates::CounterTracker,
     storage::Store,
@@ -43,6 +44,9 @@ struct Inner {
     uptime_since: Option<i64>,
     last_scrape_ok: Option<i64>,
     outage: bool,
+    /// Host hardware sampled straight from /proc and /sys; not part of Snapshot
+    /// because it comes from the machine rather than from Halogen.
+    host: HostSampler,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -87,6 +91,7 @@ impl App {
                 uptime_since: p.uptime_since,
                 last_scrape_ok: p.last_scrape_ok,
                 outage: p.outage,
+                host: HostSampler::new()?,
             })),
             tx,
         })
@@ -297,6 +302,7 @@ impl App {
     pub fn router(&self) -> Router {
         Router::new()
             .route("/api/snapshot", get(snapshot))
+            .route("/api/host", get(host))
             .route("/api/series", get(series))
             .route("/api/events", get(events))
             .route("/api/stream", get(stream))
@@ -379,6 +385,16 @@ impl App {
         }
         let app = self.clone();
         tasks.push(tokio::spawn(async move {
+            let mut interval = tokio::time::interval(Duration::from_secs(2));
+            interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            loop {
+                interval.tick().await;
+                let value = app.inner.lock().unwrap().host.sample();
+                app.send("host", &value);
+            }
+        }));
+        let app = self.clone();
+        tasks.push(tokio::spawn(async move {
             let mut interval = tokio::time::interval(Duration::from_secs(600));
             loop {
                 interval.tick().await;
@@ -407,6 +423,9 @@ pub async fn serve(listener: TcpListener, app: App, url: &str, api_key: Option<&
 
 async fn snapshot(State(app): State<App>) -> Json<Snapshot> {
     Json(app.inner.lock().unwrap().snapshot.clone())
+}
+async fn host(State(app): State<App>) -> Json<Host> {
+    Json(app.inner.lock().unwrap().host.sample())
 }
 #[derive(Deserialize)]
 struct Range {

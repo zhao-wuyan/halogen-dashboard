@@ -1,12 +1,13 @@
 // The dashboard state: one SSE connection for live values, and one series
 // buffer for the selected time range.
 
-import { fetchEvents, fetchSeries } from './api';
+import { fetchEvents, fetchHost, fetchSeries } from './api';
 import { mergeIntervals, TimeBuffer, type Interval } from './buffer';
 import type {
   Amend,
   CacheInfo,
   HEvent,
+  Host,
   Info,
   LastValid,
   Sample,
@@ -94,6 +95,8 @@ const PEAK_OF: Partial<Record<SeriesField, SeriesField>> = {
 class Dashboard {
   info = $state.raw<Info | null>(null);
   cache = $state.raw<CacheInfo | null>(null);
+  /** The machine's own hardware, sampled by the Collector every 2 s. */
+  host = $state.raw<Host | null>(null);
   latest = $state.raw<Sample | null>(null);
   /** Newest events, oldest first, from the snapshot and the stream. */
   events = $state.raw<HEvent[]>([]);
@@ -185,6 +188,13 @@ class Dashboard {
     this.connect();
     this.loadLive();
     this.applyRange();
+    // The `host` event only arrives on the next 2 s tick, so ask for the series
+    // right away and let the stream take over.
+    void fetchHost()
+      .then((h) => {
+        if (!this.host) this.host = h;
+      })
+      .catch(() => {});
     this.clockTimer = setInterval(() => {
       this.now = Date.now();
       // The stream sends a keepalive every 15 s. Silence for longer means a dead connection.
@@ -264,6 +274,11 @@ class Dashboard {
       this.lastMessage = Date.now();
       const v = parse<CacheInfo>(e);
       if (v) this.cache = v;
+    });
+    es.addEventListener('host', (e) => {
+      this.lastMessage = Date.now();
+      const v = parse<Host>(e);
+      if (v) this.host = v;
     });
     es.addEventListener('event', (e) => {
       this.lastMessage = Date.now();

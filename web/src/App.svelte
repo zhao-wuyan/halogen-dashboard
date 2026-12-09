@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import Block from './components/Block.svelte';
   import Chart from './components/Chart.svelte';
+  import Hardware from './components/Hardware.svelte';
   import Header from './components/Header.svelte';
   import Panels from './components/Panels.svelte';
   import Tiles from './components/Tiles.svelte';
@@ -69,6 +70,8 @@
       </Block>
     {/each}
   </section>
+
+  <Hardware />
 </main>
 
 <style>
