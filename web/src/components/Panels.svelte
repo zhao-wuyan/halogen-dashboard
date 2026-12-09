@@ -106,7 +106,7 @@
   <article class="card panel">
     <header>
       <h2>KV 池</h2>
-      {#if info}<span class="aside num">{int(info.slots)} Slots of {compact(info.slot_ctx)} positions</span>{/if}
+      {#if info}<span class="aside num">{int(info.slots)} 槽位 · {compact(info.slot_ctx)} 上下文</span>{/if}
     </header>
     {#if pool}
       <div class="gauge">

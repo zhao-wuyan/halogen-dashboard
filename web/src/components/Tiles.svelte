@@ -87,7 +87,7 @@
   <Tile label="平均服务时长" value={svc[0]} unit={svc[1]} field="mean_service_time" note={note('mean_service_time', s?.mean_service_time)} />
 
   <div class="totals">
-    <p class="tlabel">Totals, {dash.rangeDef.name.toLowerCase()}</p>
+    <p class="tlabel">合计 · {dash.rangeDef.name.toLowerCase()}</p>
     <dl>
       <div>
         <dt>请求数</dt>

@@ -299,7 +299,7 @@
       {#if cursorTime !== null}
         {longRange ? absTime(cursorTime) : clockTime(cursorTime)}
       {:else}
-        Latest
+        最新
       {/if}
     </span>
   </figcaption>
@@ -311,12 +311,12 @@
         {#if l.estimated}
           <span
             class="est"
-            title="Halogen credits a request's tokens when it finishes. The Collector spreads them back over the run time, so this line is an estimate.">estimated</span
+            title="Halogen 在请求完成时计入 token；采集器将其摊回整个运行时长，因此这条线是估算值。">估算</span
           >
         {/if}
         <span class="val num">{l.fmt(valueAt(l.field, idx))}</span>
         {#if rollup && l.maxOf}
-          <span class="mx num"><span class="sw band" style="--c: var({l.color})" aria-hidden="true"></span>max {l.fmt(valueAt(l.maxOf, idx))}</span>
+          <span class="mx num"><span class="sw band" style="--c: var({l.color})" aria-hidden="true"></span>峰值 {l.fmt(valueAt(l.maxOf, idx))}</span>
         {/if}
       </li>
     {/each}
@@ -324,7 +324,7 @@
   <div class="plot" bind:this={plotEl} aria-hidden="true"></div>
   {#if !hasData}
     <p class="empty">
-      {#if dash.loading}Loading data for {dash.rangeDef.name.toLowerCase()}…{:else if dash.isLive}Waiting for Samples from the Collector…{:else}No Samples in this range. Select a shorter range or check the Collector.{/if}
+      {#if dash.loading}正在加载{dash.rangeDef.name}数据…{:else if dash.isLive}等待采集器采样…{:else}此区间没有采样，请选择更短的时间范围或检查采集器。{/if}
     </p>
   {/if}
 </figure>

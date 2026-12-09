@@ -36,6 +36,15 @@ PATCHES = {
         ('aria-label="Charts and details"', 'aria-label="图表与明细"'),
         ("', one-minute Rollups'", "'，按分钟汇总'"),
     ],
+    "web/src/components/Chart.svelte": [
+        ('        Latest\n', '        最新\n'),
+        ('>estimated</span', '>估算</span'),
+        ('title="Halogen credits a request\'s tokens when it finishes. The Collector spreads them back over the run time, so this line is an estimate."',
+         'title="Halogen 在请求完成时计入 token；采集器将其摊回整个运行时长，因此这条线是估算值。"'),
+        ('max {l.fmt(valueAt(l.maxOf, idx))}', '峰值 {l.fmt(valueAt(l.maxOf, idx))}'),
+        ('{#if dash.loading}Loading data for {dash.rangeDef.name.toLowerCase()}…{:else if dash.isLive}Waiting for Samples from the Collector…{:else}No Samples in this range. Select a shorter range or check the Collector.{/if}',
+         '{#if dash.loading}正在加载{dash.rangeDef.name}数据…{:else if dash.isLive}等待采集器采样…{:else}此区间没有采样，请选择更短的时间范围或检查采集器。{/if}'),
+    ],
     "web/src/components/Block.svelte": [
         ("Drag to move", "拖动以移动"),
         ("Move {block.title} earlier", "将 {block.title} 上移"),
@@ -108,8 +117,11 @@ PATCHES = {
          "return `状态 ${e.from ? STATUS_LABEL[e.from] : DASH} → ${e.to ? STATUS_LABEL[e.to] : DASH}`;"),
         ("Halogen reports no NPU.", "Halogen 未报告 NPU。"),
         ("No Restarts, Outages or Status changes ", "无重启、中断或状态变更 "),
+        ("{int(info.slots)} Slots of {compact(info.slot_ctx)} positions",
+         "{int(info.slots)} 槽位 · {compact(info.slot_ctx)} 上下文"),
     ],
     "web/src/components/Tiles.svelte": [
+        (">Totals, {dash.rangeDef.name.toLowerCase()}", ">合计 · {dash.rangeDef.name.toLowerCase()}"),
         ("<dt>Requests</dt>", "<dt>请求数</dt>"),
         ("<dt>Tokens generated</dt>", "<dt>生成 Token 数</dt>"),
         ("<dt>Prompt tokens</dt>", "<dt>提示 Token 数</dt>"),
