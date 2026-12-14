@@ -2,11 +2,12 @@
   import { onMount } from 'svelte';
   import Block from './components/Block.svelte';
   import Chart from './components/Chart.svelte';
-  import Hardware from './components/Hardware.svelte';
   import Header from './components/Header.svelte';
+  import HardwareCard from './components/HardwareCard.svelte';
   import Panels from './components/Panels.svelte';
   import Tiles from './components/Tiles.svelte';
   import { CHARTS } from './lib/charts';
+  import { HW_CARDS, HW_MIME, hwCardOf, isHwDrag } from './lib/hardware';
   import { layout, type BlockDef } from './lib/layout.svelte';
   import { dash } from './lib/store.svelte';
 
@@ -22,8 +23,19 @@
   layout.setDefaults([
     ...CHARTS.map((c): BlockDef => ({ id: `chart-${c.id}`, title: c.title, width: c.wide ? 12 : 4 })),
     ...PANELS.map((p): BlockDef => ({ id: `panel-${p.id}`, title: p.title, width: 3 })),
+    // Hardware cards live in the header popover until the user drops one here.
+    ...HW_CARDS.map((c): BlockDef => ({ id: c.blockId, title: c.title, width: c.width, optional: true })),
   ]);
-  const blocks = $derived(layout.blocks);
+  const blocks = $derived(layout.blocks.filter((b) => b.placed));
+
+  let over = $state(false);
+  function onDrop(e: DragEvent): void {
+    over = false;
+    const id = e.dataTransfer?.getData(HW_MIME);
+    if (!id) return;
+    e.preventDefault();
+    layout.place(id);
+  }
 
   onMount(() => {
     dash.start();
@@ -45,7 +57,7 @@
 
   {#if layout.arranging}
     <div class="arrange" role="region" aria-label="页面布局">
-      <p>拖动区块的 <span aria-hidden="true">⠿</span> ，或用箭头调整、选宽度，或隐藏不需要的部分。设置保存在本浏览器。</p>
+      <p>拖动区块的 <span aria-hidden="true">⠿</span> ，或用箭头调整、选宽度，或隐藏不需要的部分。顶栏「硬件」里的卡片也能拖到这里。设置保存在本浏览器。</p>
       <button type="button" onclick={() => layout.reset()} disabled={!layout.changed}>恢复默认</button>
       <button type="button" class="done" onclick={() => (layout.arranging = false)}>完成</button>
     </div>
@@ -58,7 +70,19 @@
     <span class="src">{dash.source === 'rollup' ? '按分钟汇总：折线为均值，阴影带为峰值' : '原始采样，30 秒速率窗口'}</span>
   </div>
 
-  <section class="blocks" aria-label="图表与明细">
+  <section
+    class="blocks"
+    class:over
+    aria-label="图表与明细"
+    ondragover={(e) => {
+      if (!isHwDrag(e)) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+      over = true;
+    }}
+    ondragleave={() => (over = false)}
+    ondrop={onDrop}
+  >
     <h2 class="sr-only">Charts, {dash.rangeDef.name.toLowerCase()}{dash.source === 'rollup' ? '，按分钟汇总' : ''}</h2>
     {#each blocks as b, i (b.id)}
       <Block block={b} first={i === 0} last={i === blocks.length - 1}>
@@ -66,12 +90,13 @@
           <Chart def={chartDef.get(b.id)!} />
         {:else if panelId.has(b.id)}
           <Panels id={panelId.get(b.id)!} />
+        {:else if hwCardOf(b.id)}
+          <HardwareCard id={hwCardOf(b.id)!.id} variant="grid" />
         {/if}
       </Block>
     {/each}
   </section>
 
-  <Hardware />
 </main>
 
 <style>
@@ -99,6 +124,11 @@
     grid-template-columns: repeat(12, minmax(0, 1fr));
     gap: var(--sp-3);
     align-items: start;
+    border-radius: var(--r-card);
+  }
+  .blocks.over {
+    outline: 2px dashed var(--accent);
+    outline-offset: 6px;
   }
   .arrange {
     display: flex;

@@ -27,7 +27,10 @@
 
 <div class="tile" class:warn={tone === 'warn'} class:crit={tone === 'crit'}>
   <div class="label">
-    <span>{label}</span>
+    <span class="name">{label}</span>
+    {#if note}
+      <span class="note">{note}</span>
+    {/if}
     {#if tone !== 'none'}
       <span class="tone">已饱和</span>
     {/if}
@@ -38,9 +41,6 @@
   </div>
   {#if field}
     <Spark {field} max={sparkMax} {tone} />
-  {/if}
-  {#if note}
-    <p class="note">{note}</p>
   {/if}
 </div>
 
@@ -72,7 +72,19 @@
     white-space: nowrap;
     min-width: 0;
   }
-  .label > span:first-child {
+  /* The note shares the label line: no extra row, so a note appearing or
+     disappearing never changes a tile's height (and no empty band is reserved). */
+  /* The label wins the space; the note truncates instead of the name. */
+  .name {
+    flex: 0 0 auto;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .note {
+    flex: 0 1 auto;
+    min-width: 0;
+    color: var(--faint);
     overflow: hidden;
     text-overflow: ellipsis;
   }
@@ -103,15 +115,5 @@
     color: var(--muted);
     letter-spacing: 0;
     margin-left: 4px;
-  }
-  .note {
-    font-size: var(--fs-xs);
-    color: var(--faint);
-    height: 26px;
-    display: flex;
-    align-items: flex-end;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
 </style>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ago, absTime, clockTime, compact, pctValue, rate, secondsParts, DASH, int } from '../lib/format';
+  import { compact, dayLabel, hm, pctValue, rate, secondsParts, DASH, int } from '../lib/format';
   import { kvTone, slotTone } from '../lib/status';
   import { dash } from '../lib/store.svelte';
   import type { SeriesField } from '../lib/types';
@@ -30,17 +30,17 @@
     return dash.lastValid[field]?.value ?? x ?? null;
   }
 
-  /** Note under a tile: the age of a stale reading, or when the range peak was taken. */
+  /**
+   * Note under a tile: when the range peak was taken. The age of a stale live
+   * reading is shown once, in the header, so tile content never changes size.
+   */
   function note(field: SeriesField, x: number | null | undefined): string {
-    if (dash.isLive) {
-      if (x !== null && x !== undefined && x > 0) return '';
-      const lv = dash.lastValid[field];
-      return lv ? `最后有效 · ${ago(lv.t, dash.now)}` : '';
-    }
+    if (dash.isLive) return '';
     const p = dash.peak(field);
     if (!p) return '';
     const wide = dash.xTo - dash.xFrom > 86_400_000;
-    return `峰值 · ${wide ? absTime(p.t) : clockTime(p.t)}`;
+    // 标签行里放的，避开长日期：宽区间只给日期，窄区间给时:分。
+    return `峰值 · ${wide ? dayLabel(p.t) : hm(p.t)}`;
   }
 
   const busyVal = $derived(v('busy_slots', busy));

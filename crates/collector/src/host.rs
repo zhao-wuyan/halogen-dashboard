@@ -131,6 +131,29 @@ fn gpu_dir() -> Option<std::path::PathBuf> {
     None
 }
 
+/// Strix Halo shares a PCI device ID across several Radeon models. libdrm's
+/// amdgpu.ids identifies the retail model by device ID *and* revision.
+fn gpu_model_name(vendor: Option<&str>, device: Option<&str>, revision: Option<&str>) -> String {
+    fn pci_hex(s: &str) -> Option<u16> {
+        let s = s.trim();
+        u16::from_str_radix(s.strip_prefix("0x").or_else(|| s.strip_prefix("0X")).unwrap_or(s), 16).ok()
+    }
+
+    let vendor = vendor.and_then(pci_hex);
+    let device = device.and_then(pci_hex);
+    let revision = revision.and_then(pci_hex);
+    match (vendor, device, revision) {
+        (Some(0x1002), Some(0x1586), Some(0xc1 | 0xd1)) => "AMD Radeon 8060S".into(),
+        (Some(0x1002), Some(0x1586), Some(0xc2 | 0xc4 | 0xd2 | 0xd4)) => "AMD Radeon 8050S".into(),
+        (Some(0x1002), Some(0x1586), Some(0xd5)) => "AMD Radeon 8040S".into(),
+        (Some(0x1002), Some(0x1586), _) => "AMD Radeon · Strix Halo (1002:1586)".into(),
+        (Some(0x1002), Some(d), _) => format!("AMD Radeon (1002:{d:04x})"),
+        (Some(0x1002), None, _) => "AMD Radeon".into(),
+        (Some(v), Some(d), _) => format!("PCI GPU ({v:04x}:{d:04x})"),
+        _ => String::new(),
+    }
+}
+
 /// Current core clock from `pp_dpm_sclk` (the line marked with `*`).
 fn gpu_clock(device: &Path) -> Option<f64> {
     let text = fs::read_to_string(device.join("pp_dpm_sclk")).ok()?;
@@ -192,16 +215,13 @@ impl HostSampler {
         let gpu = gpu_dir();
         let gtt_total = gpu.as_ref().and_then(|d| read_u64(d.join("mem_info_gtt_total"))).unwrap_or(0);
         let vram_total = gpu.as_ref().and_then(|d| read_u64(d.join("mem_info_vram_total"))).unwrap_or(0);
-        let gpu_model = match (
-            gpu.as_ref().and_then(|d| read_str(d.join("vendor"))),
-            gpu.as_ref().and_then(|d| read_str(d.join("device"))),
-        ) {
-            (Some(v), Some(d)) => {
-                let clean = |s: &str| s.trim_start_matches("0x").to_ascii_lowercase();
-                format!("AMD Radeon ({}:{})", clean(&v), clean(&d))
-            }
-            _ => "AMD Radeon".to_owned(),
-        };
+        let gpu_model = gpu.as_ref().map(|d| {
+            gpu_model_name(
+                read_str(d.join("vendor")).as_deref(),
+                read_str(d.join("device")).as_deref(),
+                read_str(d.join("revision")).as_deref(),
+            )
+        }).unwrap_or_default();
         let gpu_driver = gpu
             .as_ref()
             .and_then(|d| fs::read_link(d.join("driver")).ok())
@@ -351,5 +371,36 @@ impl HostSampler {
             now,
             series: self.series.iter().cloned().collect(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::gpu_model_name;
+
+    #[test]
+    fn strix_halo_uses_the_revision_to_identify_the_model() {
+        for (rev, model) in [
+            ("0xc1", "AMD Radeon 8060S"),
+            ("D1", "AMD Radeon 8060S"),
+            ("0xC2", "AMD Radeon 8050S"),
+            ("0Xd4", "AMD Radeon 8050S"),
+            ("d5", "AMD Radeon 8040S"),
+        ] {
+            assert_eq!(gpu_model_name(Some("0x1002"), Some("0x1586"), Some(rev)), model);
+        }
+    }
+
+    #[test]
+    fn missing_or_unknown_pci_identity_does_not_guess_a_model() {
+        for rev in [None, Some("ff")] {
+            assert_eq!(
+                gpu_model_name(Some("1002"), Some("1586"), rev),
+                "AMD Radeon · Strix Halo (1002:1586)"
+            );
+        }
+        assert_eq!(gpu_model_name(Some("1002"), Some("164e"), Some("c1")), "AMD Radeon (1002:164e)");
+        assert_eq!(gpu_model_name(Some("10de"), Some("1586"), Some("c1")), "PCI GPU (10de:1586)");
+        assert!(gpu_model_name(None, None, None).is_empty());
     }
 }

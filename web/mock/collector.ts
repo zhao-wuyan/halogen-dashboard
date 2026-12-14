@@ -515,12 +515,37 @@ function series(from: number, to: number, stepIn: number | null) {
   };
 }
 
+const LAST_VALID_FIELDS = [
+  'gen_speed',
+  'throughput',
+  'prefill_speed',
+  'prefill_throughput',
+  'requests_per_min',
+  'mean_service_time',
+] as const;
+
+/** Last non-zero reading of each rate metric, the way the Collector reports it. */
+function lastValid(now: number) {
+  const end = Math.floor(now / SEC) * SEC;
+  const out: Record<string, { value: number; t: number }> = {};
+  for (let t = end; t >= end - 30 * MIN; t -= SEC) {
+    const s = sample(t);
+    for (const f of LAST_VALID_FIELDS) {
+      const v = s[f];
+      if (!out[f] && typeof v === 'number' && v > 0) out[f] = { value: v, t };
+    }
+    if (Object.keys(out).length === LAST_VALID_FIELDS.length) break;
+  }
+  return out;
+}
+
 function snapshot(now: number) {
   const latestT = Math.floor(now / SEC) * SEC;
   return {
     info: info(now),
     cache: cache(now),
     latest: sample(latestT),
+    last_valid: lastValid(latestT),
     events: eventsBetween(ORIGIN, now).slice(-100),
   };
 }

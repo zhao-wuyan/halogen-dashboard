@@ -1,5 +1,8 @@
 // Page layout: the order, width and visibility of the blocks below the
 // tiles. Saved in this browser only, like the theme.
+//
+// Some blocks are optional (the hardware cards): they stay in the header's
+// hardware popover until the user drops one into the page.
 
 /** Columns of a 12-column grid. */
 export type Width = 3 | 4 | 6 | 12;
@@ -15,20 +18,26 @@ export interface BlockDef {
   id: string;
   title: string;
   width: Width;
+  /** Optional block: hidden until placed on the page from its popover. */
+  optional?: boolean;
 }
 
 export interface Block extends BlockDef {
   hidden: boolean;
+  /** False while an optional block has not been added to the page yet. */
+  placed: boolean;
 }
 
 interface Saved {
   order: string[];
   hidden: string[];
   width: Record<string, Width>;
+  /** Optional blocks the user added to the page. */
+  placed: string[];
 }
 
 const KEY = 'halogen-layout';
-const EMPTY: Saved = { order: [], hidden: [], width: {} };
+const EMPTY: Saved = { order: [], hidden: [], width: {}, placed: [] };
 
 function read(): Saved {
   try {
@@ -38,6 +47,7 @@ function read(): Saved {
         order: Array.isArray(v.order) ? v.order.filter((x) => typeof x === 'string') : [],
         hidden: Array.isArray(v.hidden) ? v.hidden.filter((x) => typeof x === 'string') : [],
         width: v.width && typeof v.width === 'object' ? v.width : {},
+        placed: Array.isArray(v.placed) ? v.placed.filter((x) => typeof x === 'string') : [],
       };
     }
   } catch {
@@ -76,18 +86,55 @@ class Layout {
     return order.map((id) => {
       const d = known.get(id)!;
       const w = s.width[id];
-      return { ...d, width: WIDTHS.some((x) => x.w === w) ? w! : d.width, hidden: s.hidden.includes(id) };
+      return {
+        ...d,
+        width: WIDTHS.some((x) => x.w === w) ? w! : d.width,
+        hidden: s.hidden.includes(id),
+        placed: !d.optional || s.placed.includes(id),
+      };
     });
+  }
+
+  /** Blocks that are actually on the page: hidden ones still count, unplaced optional ones do not. */
+  private get placedIds(): string[] {
+    return this.blocks.filter((b) => b.placed).map((b) => b.id);
+  }
+
+  isOptional(id: string): boolean {
+    return this.defaults.some((d) => d.id === id && d.optional === true);
   }
 
   get changed(): boolean {
     const s = this.saved;
-    return s.order.length > 0 || s.hidden.length > 0 || Object.keys(s.width).length > 0;
+    return s.order.length > 0 || s.hidden.length > 0 || Object.keys(s.width).length > 0 || s.placed.length > 0;
+  }
+
+  /** Adds an optional block to the page, before `before` when that id is on the page. */
+  place(id: string, before?: string): void {
+    if (!this.defaults.some((d) => d.id === id)) return;
+    const s = this.saved;
+    const placed = s.placed.includes(id) ? s.placed : [...s.placed, id];
+    const base = s.order.length > 0 ? s.order : this.defaults.map((d) => d.id);
+    const order = base.filter((x) => x !== id);
+    const at = before && order.indexOf(before) >= 0 ? order.indexOf(before) : order.length;
+    order.splice(at, 0, id);
+    this.save({ ...s, placed, order, hidden: s.hidden.filter((x) => x !== id) });
+  }
+
+  /** Takes an optional block back to the popover. */
+  unplace(id: string): void {
+    const s = this.saved;
+    this.save({
+      ...s,
+      placed: s.placed.filter((x) => x !== id),
+      order: s.order.filter((x) => x !== id),
+      hidden: s.hidden.filter((x) => x !== id),
+    });
   }
 
   /** Moves a block to the place of another block. */
   moveTo(id: string, target: string): void {
-    const order = this.blocks.map((b) => b.id);
+    const order = this.placedIds;
     const from = order.indexOf(id);
     const to = order.indexOf(target);
     if (from < 0 || to < 0 || from === to) return;
@@ -98,7 +145,7 @@ class Layout {
 
   /** Moves a block one place earlier (-1) or later (+1). */
   step(id: string, delta: -1 | 1): void {
-    const order = this.blocks.map((b) => b.id);
+    const order = this.placedIds;
     const target = order[order.indexOf(id) + delta];
     if (target) this.moveTo(id, target);
   }

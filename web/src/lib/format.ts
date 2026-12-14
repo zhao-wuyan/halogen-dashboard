@@ -127,6 +127,19 @@ const tf = new Intl.DateTimeFormat(undefined, {
   hour12: false,
 });
 
+const dayF = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
+const hmF = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hour12: false });
+
+/** 只要日期，给窄处（瓦片标签行）用。 */
+export function dayLabel(t: number): string {
+  return dayF.format(t);
+}
+
+/** 时:分，不带秒，给窄处用。 */
+export function hm(t: number): string {
+  return hmF.format(t);
+}
+
 export function absTime(t: number): string {
   return dtf.format(t);
 }

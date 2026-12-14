@@ -4,6 +4,7 @@
   import { dash, RANGES, type RangeId } from '../lib/store.svelte';
   import { layout } from '../lib/layout.svelte';
   import { theme, type ThemePref } from '../lib/theme.svelte';
+  import Hardware from './Hardware.svelte';
 
   const info = $derived(dash.info);
   const status = $derived(dash.latest?.status ?? null);
@@ -21,6 +22,26 @@
   const connLabel = $derived(
     dash.conn === 'live' ? '实时' : dash.conn === 'reconnecting' ? '重连中' : '连接中',
   );
+  const RATE_FIELDS = ['gen_speed', 'throughput', 'prefill_speed', 'prefill_throughput', 'requests_per_min'] as const;
+  /**
+   * While the engine is idle the tiles fall back to the last non-zero reading.
+   * One badge in the header reports that age, so tiles keep a fixed layout.
+   */
+  const lastValid = $derived.by(() => {
+    const s = dash.latest;
+    if (!dash.isLive || !s) return null;
+    let count = 0;
+    let newest: { value: number; t: number } | null = null;
+    for (const f of RATE_FIELDS) {
+      const x = s[f];
+      const lv = dash.lastValid[f];
+      if (!lv) continue;
+      if (x !== null && x !== undefined && x > 0) continue;
+      count += 1;
+      if (!newest || lv.t > newest.t) newest = lv;
+    }
+    return newest ? { t: newest.t, count } : null;
+  });
   const host = $derived.by(() => {
     if (!info?.halogen_url) return DASH;
     try {
@@ -77,6 +98,8 @@
   </dl>
 
   <div class="controls">
+    <Hardware />
+
     <span class="conn c-{dash.conn}" title={dash.conn === 'live' ? '已连接采集器数据流' : '采集器数据流未连接'}>
       <span class="cdot" aria-hidden="true"></span>{connLabel}
     </span>
@@ -90,6 +113,15 @@
         </label>
       {/each}
     </fieldset>
+
+    {#if lastValid}
+      <span
+        class="lastvalid num"
+        title="引擎空闲，卡片显示各指标最后一次非零读数（{lastValid.count} 项）"
+      >
+        最后有效 · {ago(lastValid.t, dash.now)}
+      </span>
+    {/if}
 
     <fieldset class="seg theme">
       <legend class="sr-only">主题</legend>
@@ -134,7 +166,7 @@
     z-index: 10;
     display: flex;
     align-items: center;
-    gap: var(--sp-3) var(--sp-5);
+    gap: var(--sp-3) var(--sp-4);
     flex-wrap: wrap;
     padding: 10px var(--sp-5);
     background: var(--header-bg);
@@ -201,7 +233,7 @@
 
   .meta {
     display: flex;
-    gap: var(--sp-1) var(--sp-5);
+    gap: var(--sp-1) var(--sp-4);
     margin: 0;
     flex-wrap: wrap;
     min-width: 0;
@@ -232,9 +264,17 @@
   .controls {
     display: flex;
     align-items: center;
-    gap: var(--sp-3);
+    gap: var(--sp-2);
     margin-left: auto;
-    flex-wrap: wrap;
+    /* the group stays together: wrapping inside it stranded the hardware
+       button on the previous line, above 实时 */
+    flex-wrap: nowrap;
+    flex: none;
+  }
+  .lastvalid {
+    font-size: var(--fs-sm);
+    color: var(--faint);
+    white-space: nowrap;
   }
   .conn {
     display: inline-flex;
@@ -242,7 +282,7 @@
     gap: 6px;
     font-size: var(--fs-sm);
     color: var(--muted);
-    min-width: 7.5rem;
+    min-width: 5rem;
     justify-content: flex-end;
   }
   .cdot {
@@ -320,7 +360,7 @@
     align-items: center;
     justify-content: center;
     min-height: 28px;
-    padding: 0 9px;
+    padding: 0 7px;
     border-radius: 4px;
     font-size: var(--fs-sm);
     color: var(--muted);
@@ -375,6 +415,9 @@
       margin-left: 0;
       width: 100%;
       justify-content: space-between;
+    }
+    .lastvalid {
+      order: 3;
     }
     .conn {
       order: 3;

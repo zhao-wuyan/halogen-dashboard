@@ -46,7 +46,11 @@ Halogen resets two throughput gauges each time a client reads `/metrics`. Thus t
    docker compose up -d --build
    ```
 
+   Published images are available at `ghcr.io/zhao-wuyan/halogen-dashboard` (`latest` or a version tag such as `v0.1.0`). To use a published image instead of building locally, edit the `halogen-dashboard` service in `docker-compose.yml`: set `image: ghcr.io/zhao-wuyan/halogen-dashboard:latest` and remove `build: .`. Then run `docker compose pull && docker compose up -d`.
+
 4. Open `http://127.0.0.1:8790`. To open the dashboard on the LAN, set `HALOGEN_DASHBOARD_BIND=0.0.0.0`.
+
+   Pushing a `v*` tag to `zhao-wuyan/halogen-dashboard` builds `linux/amd64` and `linux/arm64` images to GHCR and creates a GitHub Release with generated notes. The version tag and `latest` are both published. The workflow can also be run manually from the Actions tab to publish `latest`.
 
 The data is in the `halogen-dashboard-data` volume.
 

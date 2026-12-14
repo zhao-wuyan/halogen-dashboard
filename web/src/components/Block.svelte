@@ -1,6 +1,8 @@
 <script lang="ts">
   // One movable block of the page. In Arrange mode it shows a bar to move, size and hide it.
+  // It is also the drop target for hardware cards dragged out of the header popover.
   import type { Snippet } from 'svelte';
+  import { isHwDrag, HW_MIME } from '../lib/hardware';
   import { layout, WIDTHS, type Block } from '../lib/layout.svelte';
 
   let { block, first, last, children }: { block: Block; first: boolean; last: boolean; children: Snippet } = $props();
@@ -11,27 +13,36 @@
     e.dataTransfer?.setData('text/plain', block.id);
     if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
   }
-  function onDrop(e: DragEvent): void {
+  function onDragOver(e: DragEvent): void {
+    const card = isHwDrag(e);
+    if (!layout.arranging && !card) return;
     e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = card ? 'copy' : 'move';
+    over = true;
+  }
+  function onDrop(e: DragEvent): void {
+    const card = isHwDrag(e);
+    if (!layout.arranging && !card) return;
+    e.preventDefault();
+    e.stopPropagation();
     over = false;
-    const id = e.dataTransfer?.getData('text/plain');
-    if (id) layout.moveTo(id, block.id);
+    const id = card ? e.dataTransfer?.getData(HW_MIME) : e.dataTransfer?.getData('text/plain');
+    if (!id || id === block.id) return;
+    if (card) layout.place(id, block.id);
+    else layout.moveTo(id, block.id);
   }
 </script>
 
 {#if layout.arranging || !block.hidden}
   <div
     class="block w{block.width}"
+    class:hardware={block.id.startsWith('hw-')}
     class:arranging={layout.arranging}
     class:hidden={block.hidden}
     class:over
     role="group"
     aria-label={layout.arranging ? block.title : undefined}
-    ondragover={(e) => {
-      if (!layout.arranging) return;
-      e.preventDefault();
-      over = true;
-    }}
+    ondragover={onDragOver}
     ondragleave={() => (over = false)}
     ondrop={onDrop}
   >
@@ -59,12 +70,16 @@
 
 <style>
   .block {
+    position: relative;
     min-width: 0;
     display: flex;
     flex-direction: column;
   }
   .w3 {
     grid-column: span 3;
+  }
+  .hardware {
+    align-self: stretch;
   }
   .w4 {
     grid-column: span 4;
@@ -91,6 +106,19 @@
   }
   .over {
     outline: 2px solid var(--accent);
+  }
+  .over::before {
+    content: '放到这里';
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: var(--fs-sm);
+    color: var(--accent);
+    background: var(--accent-soft);
+    border-radius: var(--r-card);
+    pointer-events: none;
   }
   .hidden .body {
     opacity: 0.35;

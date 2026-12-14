@@ -105,3 +105,85 @@ dashboard itself, not by Halogen, so it keeps working while the engine is down.
   (image backup tag `localhost/halogen-dashboard:backup-20261209-before-hw`). `/api/host` returns
   `kernel: 7.3.8-200.fc44.x86_64`, `gpu_model: AMD Radeon (1002:1586)`,
   `npu_fw: 1.1.2.65`, GTT 21.6 GiB / 124 GiB; headless screenshot OCR shows the section rendering.
+
+## 2026-12-09: hardware popover in the header + draggable hardware cards
+
+Rebuilds the hardware section from a page-wide panel into something you open only when needed.
+
+- The five live tiles and the spec list moved into a popover that opens from an icon button in
+  the header, placed immediately before the `实时` status (`web/src/components/Header.svelte` mounts
+  `<Hardware />` inside `.controls`). The panel is `position: fixed`, pinned to the header's bottom
+  (measured at open time) and to the page's right gutter, so it never gets clipped off-screen;
+  it closes on outside pointerdown, on `Escape`, and on the × button. The button is icon-only
+  (34 px, chip glyph, `title` carries the label) because a labelled button pushed `.bar` into a
+  second row at 1545 px width — the wrap cost there is ~76 px and a text+icon button is 64 px.
+- Each tile is now a block-definition candidate: `web/src/lib/hardware.ts` holds
+  `HwCardId` (`cpu|mem|gpu|gtt|npu`), `HW_CARDS` (`{id,title,blockId,width:4}` → `hw-cpu`…`hw-npu`),
+  the drag MIME `application/x-halogen-hw`, `hwView()` (title/value/of/detail) and `hwSpark()`.
+  `web/src/components/HardwareCard.svelte` renders one card in two densities: `pop` (small,
+  `--raised` background, 24 px spark) and `grid` (block-sized, `--surface`, 2 rem headline,
+  34 px spark). Strings stay Chinese, like the rest of the local files.
+- Layout: `web/src/lib/layout.svelte.ts` grew optional blocks — `BlockDef.optional`,
+  `Block.placed`, `Saved.placed`, `isOptional()`, `place(id, before?)`, `unplace(id)`, and
+  `placedIds` used by `moveTo`/`step` so an unplaced card never appears in `order` semantics.
+  Cards are added from the popover (the `＋`/`✓` badge in the tile corner) or by dragging the tile
+  out: `Hardware.svelte` sets `text/plain` + the hardware MIME in `dragstart`, `Block.svelte`
+  accepts it in `ondragover`/`ondrop` and calls `place(id, block.id)`, and the blocks `section` in
+  `App.svelte` accepts a drop anywhere to append at the end. `App.svelte` registers the five
+  cards as `optional` blocks (width 4) and renders `layout.blocks.filter(b => b.placed)`.
+  Once placed they are ordinary blocks: the `布局` editor's drag handle, arrows, `1/4 1/3 1/2 全`,
+  `Hide` and `恢复默认` all work on them.
+- Two Svelte 5 gotchas worth remembering here: `style:height="`${h}px`"` is silently dropped —
+  write `style:height={h + 'px'}` (this had left every spark 110 px tall and every card stretched),
+  and `querySelector('.panel')` in a smoke test matches `Panels.svelte`, not the popover
+  (use `[role=dialog][aria-label=主机硬件]`).
+- Verified: `npm run check` 0 errors/0 warnings, `npm run build` ok, and in headless Chromium
+  (dev server + real collector at 127.0.0.1:8790) the popover opens under the header at
+  641..1521 px, holds five 133 px cards on one row (light and dark), a card copied with `＋`
+  shows up as an editable block, and a synthetic `drop` carrying the MIME reorders
+  `halogen-layout` from `localStorage` (`placed: ["hw-mem","hw-gpu"]`, `hw-gpu` inserted before
+  the block it was dropped on).
+
+### 2026-12-09 (later): header wrap fix, two card designs
+
+- The header broke onto a second row and stranded the icon button above `实时` because
+  `.controls` itself had `flex-wrap: wrap`: the group split internally, so the new button stayed
+  on the previous line while the rest wrapped. `.controls` is now `flex-wrap: nowrap; flex: none`,
+  so it is atomic; it either sits next to the meta or moves down as a whole.
+- Freed the width the extra button needed at 1560 px: `.bar` column gap `--sp-5` → `--sp-4`,
+  `.meta` gap `--sp-5` → `--sp-4`, `.conn` `min-width: 7.5rem` → `5rem` (still fits `重连中`),
+  `.seg label` padding `0 9px` → `0 7px`, `.controls` gap `--sp-3` → `--sp-2`. Header is 55 px
+  (one row) at 1560; at 1440 and below it wraps to id+meta / controls, which is the intended
+  narrow behaviour. Do not give `.meta` `flex-basis: 0` — that makes it wrap internally into three
+  rows at 1280 instead of letting the controls move down.
+- The two card forms are now visibly different instead of one template at two sizes:
+  `HardwareCard.svelte` renders `.pop` (popover: label, reading, a 3 px share bar for 内存/显存,
+  up to three lines of detail, **no chart**) and `.grid` (placed block: 2 rem reading, detail,
+  a 64 px area chart, `近 5 分钟` caption and `5 分钟前 / 现在` axis). `HwView.ratio` (0..1) was
+  added for the share bar only.
+- `HostSpark.svelte` gained `area` and `dot`: the line is closed to the baseline and filled at
+  `fill-opacity: 0.16`, and the current value is drawn as a CSS dot positioned by percentage
+  (an `<circle>` would be stretched by `preserveAspectRatio="none"`). Tone now comes from a
+  `--tone` custom property set by a class on the wrapper.
+
+### 2026-12-09 (fix): RAM numbers must add up
+
+`应用 + 缓存 + 可用` was internally inconsistent: `mem_available` (MemAvailable) already counts the
+reclaimable page cache, so the three terms summed to ~174 GiB on a 125 GiB box (80.6 used + 93.4
+available). The card now shows `应用 · 缓存 · 空闲` where `空闲 = mem_total - mem_used_phys`
+(= MemFree), so 应用 + 缓存 = 已用（物理口径）and the three terms always total the box.
+`HwView.hint` carries the MemAvailable caveat as a tooltip instead of a competing number: the
+cache holds the weights and the N-gram table, Linux calls it reclaimable, and reclaiming it is
+exactly what makes the engine crawl — so do not size a new model against MemAvailable.
+Do not put `mem_available` back on the detail line.
+
+### 2026-12-09 (fix): the empty band under the tile rows
+
+Every tile carried a 26 px empty strip: the "last valid / peak" note was made always-rendered with
+a hard `height: 26px` so tiles would not resize when a note appears. In the live view the note is
+always empty, so the whole row showed a fixed blank band (125 px tiles, ~95 px of content).
+The note now lives on the label line (`.label` already is a `space-between` row), the label keeps
+its width (`flex: 0 0 auto`) and the note ellipsizes instead (`flex: 0 1 auto; min-width: 0`), so
+tiles are 97 px and still never change height. Note text is shortened for that narrow space:
+`峰值 · 12月8日` on wide ranges, `峰值 · 11:56` otherwise (`dayLabel` / `hm` in lib/format.ts).
+Do not re-add a dedicated note row — reserve space on a line that already exists.
