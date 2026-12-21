@@ -123,7 +123,7 @@
     display: grid;
     grid-template-columns: repeat(12, minmax(0, 1fr));
     gap: var(--sp-3);
-    align-items: start;
+    align-items: stretch;
     border-radius: var(--r-card);
   }
   .blocks.over {
